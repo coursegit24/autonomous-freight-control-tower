@@ -1,0 +1,565 @@
+[
+  {
+    "sim_time": 30.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 1341.97,
+    "candidate_proj_cost": 1490.13,
+    "projected_savings": -148.16,
+    "incumbent_proj_breaches": 3,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 243.12,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -148.16 USD below guardrail)."
+  },
+  {
+    "sim_time": 60.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 1139.17,
+    "candidate_proj_cost": 1213.19,
+    "projected_savings": -74.03,
+    "incumbent_proj_breaches": 2,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 243.23,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -74.03 USD below guardrail)."
+  },
+  {
+    "sim_time": 90.0,
+    "trigger_type": "CORRIDOR_DISRUPTION",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "L1_ESCALATE",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1937.99,
+    "candidate_proj_cost": 1648.12,
+    "projected_savings": 289.86,
+    "incumbent_proj_breaches": 7,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 242.73,
+    "rationale": "High fleet churn (100%) escalated to L1 duty dispatcher; approved due to >$150 projected savings."
+  },
+  {
+    "sim_time": 120.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1428.11,
+    "candidate_proj_cost": 1188.05,
+    "projected_savings": 240.06,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.833,
+    "solve_time_ms": 242.46,
+    "rationale": "Passed shadow counterfactual check: saved 240.06 USD and 0 SLA breach(es)."
+  },
+  {
+    "sim_time": 123.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1839.2,
+    "candidate_proj_cost": 1266.43,
+    "projected_savings": 572.77,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 241.74,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +572.77 USD."
+  },
+  {
+    "sim_time": 135.0,
+    "trigger_type": "VEHICLE_BREAKDOWN",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3435.7,
+    "candidate_proj_cost": 1863.52,
+    "projected_savings": 1572.18,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 242.17,
+    "rationale": "Rescued 6 unassigned/stranded order(s); projected delta +1572.18 USD."
+  },
+  {
+    "sim_time": 150.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "SW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1797.31,
+    "candidate_proj_cost": 1452.8,
+    "projected_savings": 344.51,
+    "incumbent_proj_breaches": 4,
+    "candidate_proj_breaches": 1,
+    "route_churn_ratio": 0.6,
+    "solve_time_ms": 241.95,
+    "rationale": "Passed shadow counterfactual check: saved 344.51 USD and 3 SLA breach(es)."
+  },
+  {
+    "sim_time": 156.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "SW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 2105.29,
+    "candidate_proj_cost": 1792.07,
+    "projected_savings": 313.22,
+    "incumbent_proj_breaches": 1,
+    "candidate_proj_breaches": 1,
+    "route_churn_ratio": 0.4,
+    "solve_time_ms": 242.02,
+    "rationale": "Passed shadow counterfactual check: saved 313.22 USD and 0 SLA breach(es)."
+  },
+  {
+    "sim_time": 180.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "SW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 1724.68,
+    "candidate_proj_cost": 1981.47,
+    "projected_savings": -256.79,
+    "incumbent_proj_breaches": 1,
+    "candidate_proj_breaches": 1,
+    "route_churn_ratio": 0.4,
+    "solve_time_ms": 241.87,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -256.79 USD below guardrail)."
+  },
+  {
+    "sim_time": 185.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "SW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1996.57,
+    "candidate_proj_cost": 1590.4,
+    "projected_savings": 406.17,
+    "incumbent_proj_breaches": 1,
+    "candidate_proj_breaches": 1,
+    "route_churn_ratio": 0.6,
+    "solve_time_ms": 241.88,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +406.17 USD."
+  },
+  {
+    "sim_time": 198.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "SW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 2335.43,
+    "candidate_proj_cost": 1797.73,
+    "projected_savings": 537.7,
+    "incumbent_proj_breaches": 2,
+    "candidate_proj_breaches": 3,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 241.92,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +537.70 USD."
+  },
+  {
+    "sim_time": 210.0,
+    "trigger_type": "CORRIDOR_DISRUPTION",
+    "affected_corridors": [
+      "SE",
+      "NW",
+      "SW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 1801.84,
+    "candidate_proj_cost": 2068.71,
+    "projected_savings": -266.87,
+    "incumbent_proj_breaches": 3,
+    "candidate_proj_breaches": 3,
+    "route_churn_ratio": 0.8,
+    "solve_time_ms": 241.9,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -266.87 USD below guardrail)."
+  },
+  {
+    "sim_time": 218.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 1922.81,
+    "candidate_proj_cost": 1579.64,
+    "projected_savings": 343.17,
+    "incumbent_proj_breaches": 2,
+    "candidate_proj_breaches": 2,
+    "route_churn_ratio": 0.4,
+    "solve_time_ms": 241.77,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +343.17 USD."
+  },
+  {
+    "sim_time": 220.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 2232.44,
+    "candidate_proj_cost": 1827.6,
+    "projected_savings": 404.84,
+    "incumbent_proj_breaches": 2,
+    "candidate_proj_breaches": 5,
+    "route_churn_ratio": 0.8,
+    "solve_time_ms": 241.9,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +404.84 USD."
+  },
+  {
+    "sim_time": 226.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2380.95,
+    "candidate_proj_cost": 2811.23,
+    "projected_savings": -430.28,
+    "incumbent_proj_breaches": 6,
+    "candidate_proj_breaches": 3,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 241.67,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -430.28 USD below guardrail)."
+  },
+  {
+    "sim_time": 237.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2668.24,
+    "candidate_proj_cost": 2781.14,
+    "projected_savings": -112.9,
+    "incumbent_proj_breaches": 6,
+    "candidate_proj_breaches": 2,
+    "route_churn_ratio": 0.8,
+    "solve_time_ms": 241.67,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings -112.90 USD below guardrail)."
+  },
+  {
+    "sim_time": 239.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3321.67,
+    "candidate_proj_cost": 3088.53,
+    "projected_savings": 233.14,
+    "incumbent_proj_breaches": 6,
+    "candidate_proj_breaches": 2,
+    "route_churn_ratio": 0.4,
+    "solve_time_ms": 241.71,
+    "rationale": "Passed shadow counterfactual check: saved 233.14 USD and 4 SLA breach(es)."
+  },
+  {
+    "sim_time": 240.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 3088.53,
+    "candidate_proj_cost": 3088.53,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 2,
+    "candidate_proj_breaches": 2,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 241.71,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 249.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3384.13,
+    "candidate_proj_cost": 3294.55,
+    "projected_savings": 89.58,
+    "incumbent_proj_breaches": 1,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 241.78,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +89.58 USD."
+  },
+  {
+    "sim_time": 255.0,
+    "trigger_type": "VEHICLE_BREAKDOWN",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3967.07,
+    "candidate_proj_cost": 3551.56,
+    "projected_savings": 415.51,
+    "incumbent_proj_breaches": 4,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 0.75,
+    "solve_time_ms": 241.59,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +415.51 USD."
+  },
+  {
+    "sim_time": 263.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 4253.02,
+    "candidate_proj_cost": 3752.95,
+    "projected_savings": 500.07,
+    "incumbent_proj_breaches": 5,
+    "candidate_proj_breaches": 8,
+    "route_churn_ratio": 1.0,
+    "solve_time_ms": 241.69,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +500.07 USD."
+  },
+  {
+    "sim_time": 270.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3781.79,
+    "candidate_proj_cost": 3730.61,
+    "projected_savings": 51.19,
+    "incumbent_proj_breaches": 8,
+    "candidate_proj_breaches": 8,
+    "route_churn_ratio": 0.25,
+    "solve_time_ms": 241.67,
+    "rationale": "Passed shadow counterfactual check: saved 51.19 USD and 0 SLA breach(es)."
+  },
+  {
+    "sim_time": 295.0,
+    "trigger_type": "RUSH_ORDER_ARRIVAL",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 3721.94,
+    "candidate_proj_cost": 3285.8,
+    "projected_savings": 436.14,
+    "incumbent_proj_breaches": 3,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 0.5,
+    "solve_time_ms": 241.76,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +436.14 USD."
+  },
+  {
+    "sim_time": 300.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 3285.8,
+    "candidate_proj_cost": 3285.8,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 4,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 241.32,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 330.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "NE",
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 3335.2,
+    "candidate_proj_cost": 3335.2,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 5,
+    "candidate_proj_breaches": 5,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 241.09,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 360.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "L3_AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
+    "incumbent_proj_cost": 2859.06,
+    "candidate_proj_cost": 2618.52,
+    "projected_savings": 240.53,
+    "incumbent_proj_breaches": 3,
+    "candidate_proj_breaches": 4,
+    "route_churn_ratio": 0.25,
+    "solve_time_ms": 240.98,
+    "rationale": "Rescued 1 unassigned/stranded order(s); projected delta +240.53 USD."
+  },
+  {
+    "sim_time": 390.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE",
+      "NW"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.57,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 420.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.57,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 450.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.66,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 480.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.63,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 510.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.67,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  },
+  {
+    "sim_time": 540.0,
+    "trigger_type": "SCHEDULED_EPOCH",
+    "affected_corridors": [
+      "SE"
+    ],
+    "autonomy_tier": "NO_OP",
+    "action_taken": "RETAIN_INCUMBENT",
+    "incumbent_proj_cost": 2000.0,
+    "candidate_proj_cost": 2000.0,
+    "projected_savings": 0.0,
+    "incumbent_proj_breaches": 0,
+    "candidate_proj_breaches": 0,
+    "route_churn_ratio": 0.0,
+    "solve_time_ms": 240.65,
+    "rationale": "Shadow sandbox rejected re-dispatch (projected savings +0.00 USD below guardrail)."
+  }
+]
