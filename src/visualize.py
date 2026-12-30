@@ -14,15 +14,20 @@ import numpy as np
 
 
 PALETTE = {
-    "baseline_static_greedy": "#64748B",
-    "tier1_rolling_ortools": "#2563EB",
-    "tier2_governed_control_tower": "#0F766E",
+    "static_append": "#94A3B8",
+    "smart_insertion": "#475569",
+    "rolling_ortools_blind": "#2563EB",
+    "rolling_ortools_telemetry_nogov": "#D97706",
+    "governed_control_tower": "#0F766E",
 }
 LABELS = {
-    "baseline_static_greedy": "Baseline (Static + Greedy Patch)",
-    "tier1_rolling_ortools": "Tier 1 (Rolling OR-Tools)",
-    "tier2_governed_control_tower": "Tier 2 (Governed Control Tower)",
+    "static_append": "Static + Append (weak ref.)",
+    "smart_insertion": "Static + Cheapest Insertion (strong baseline)",
+    "rolling_ortools_blind": "Rolling OR-Tools, no telemetry",
+    "rolling_ortools_telemetry_nogov": "Rolling OR-Tools + telemetry, governance OFF",
+    "governed_control_tower": "Control Tower: telemetry + governance ON",
 }
+STRATEGIES = list(PALETTE)
 
 
 def make_architecture_diagram(out_path: Path) -> None:
@@ -39,7 +44,7 @@ def make_architecture_diagram(out_path: Path) -> None:
     )
     ax.text(
         6.6, 6.02,
-        "Deterministic OR-Tools Rolling-Horizon Optimization Wrapped in Scoped L1/L2/L3 Multi-Agent Governance",
+        "Time-Bounded OR-Tools Rolling-Horizon Optimization Wrapped in Shadow-Mode Governance (AUTO_COMMIT / REJECT_NO_OP / ESCALATE_HOLD)",
         ha="center", va="center", fontsize=10, color="#475569"
     )
 
@@ -94,10 +99,10 @@ def make_architecture_diagram(out_path: Path) -> None:
     )
     box(
         3.75, 1.85, 5.9, 1.65,
-        "4. Deterministic Optimizer Agent (Google OR-Tools Dynamic VRPTW)",
+        "4. Optimizer Agent: OR-Tools Dynamic VRPTW",
         "• Post-In-Transit Vehicle State Locking (x, y, ready_time, remaining_cap)\n"
         "• Hard Capacity & Time-Window Constraints + Priority-Weighted Soft SLA Penalties\n"
-        "• Guided Local Search (~246 ms avg CPU solve latency per re-optimization)",
+        "• Guided Local Search, 120 ms time limit per re-optimization",
         "#FEF3C7", "#D97706", "#B45309"
     )
     box(
@@ -105,18 +110,19 @@ def make_architecture_diagram(out_path: Path) -> None:
         "5. Governance Policy Agent",
         "Counterfactual Shadow Sandbox:\n"
         "Candidate vs. Incumbent Plan\n\n"
-        "Scoped Autonomy Tiers:\n"
-        "• L3: Auto-Commit (Savings >= $20)\n"
-        "• L2: Guarded Rescue Commit\n"
-        "• L1: High-Churn Escalation\n"
-        "• NO_OP: Reject Fleet Thrash",
+        "Decision States (all exercised):\n"
+        "• AUTO_COMMIT: improves plan,\n"
+        "   driver churn within guardrail\n"
+        "• REJECT_NO_OP: low-value churn\n"
+        "• ESCALATE_HOLD: churn above guardrail,\n"
+        "   hold + pending human packet",
         "#FDF2F8", "#BE185D", "#9D174D"
     )
     box(
         0.35, 0.42, 12.5, 0.95,
-        "6. Immutable Decision Audit Ledger & Closed-Loop Fleet Execution",
-        "Every epoch/event records: timestamp | trigger | affected corridors | autonomy tier (L1/L2/L3/NO_OP) | "
-        "incumbent vs. candidate projected cost & SLA breaches | fleet churn ratio | solve latency | rationale",
+        "6. Structured JSON Decision Log & Closed-Loop Fleet Execution",
+        "Each decision records: timestamp | trigger | corridors | state (AUTO_COMMIT / REJECT_NO_OP / ESCALATE_HOLD) | "
+        "projected cost & SLA breaches | churn ratio | solve latency | rationale",
         "#F1F5F9", "#475569", "#0F172A"
     )
 
@@ -140,81 +146,87 @@ def make_benchmark_comparison(data: Dict[str, Any], out_path: Path) -> None:
         ("corridor_disruption", "Port/Industrial\nCorridor Outage"),
         ("compounding_crisis", "Compounding\nCrisis"),
     ]
-    strategies = [
-        "baseline_static_greedy",
-        "tier1_rolling_ortools",
-        "tier2_governed_control_tower",
-    ]
     lookup = {(r["scenario"], r["strategy"]): r for r in summary}
+    n_seeds = data["metadata"].get("seeds", [])
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.4, 5.5), dpi=180)
+    fig, axes = plt.subplots(1, 3, figsize=(18.0, 5.8), dpi=170)
     fig.patch.set_facecolor("#FFFFFF")
     x = np.arange(len(scenarios))
-    w = 0.26
+    n = len(STRATEGIES)
+    w = 0.16
+
+    def offsets(i):
+        return (i - (n - 1) / 2) * w
 
     ax = axes[0]
-    for i, strat in enumerate(strategies):
+    for i, strat in enumerate(STRATEGIES):
         vals = [lookup[(sc, strat)]["total_cost_usd_mean"] for sc, _ in scenarios]
         errs = [lookup[(sc, strat)]["total_cost_usd_std"] for sc, _ in scenarios]
-        bars = ax.bar(
-            x + (i - 1) * w, vals, width=w, yerr=errs, capsize=3,
-            color=PALETTE[strat], label=LABELS[strat], edgecolor="#FFFFFF", linewidth=0.8,
-            error_kw=dict(ecolor="#334155", lw=1.0)
-        )
-        for bar, v, e in zip(bars, vals, errs):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2, v + e + 160, "$" + f"{v:,.0f}",
-                ha="center", va="bottom", fontsize=7.6, fontweight="bold", color="#1E293B"
-            )
-    ax.set_title("Total Shift Cost (Operating + SLA + Unserved Penalties)", fontsize=10.8, fontweight="bold", pad=10)
+        ax.bar(x + offsets(i), vals, width=w, yerr=errs, capsize=2, color=PALETTE[strat],
+               label=LABELS[strat], edgecolor="#FFFFFF", linewidth=0.6, error_kw=dict(ecolor="#334155", lw=0.8))
+    ax.set_title("Total Shift Cost (Operating + SLA + Undelivered Penalties)", fontsize=10.5, fontweight="bold", pad=10)
     ax.set_ylabel("Mean Total Cost per Shift (USD)", fontsize=9.5, color="#334155")
-    ax.set_xticks(x)
-    ax.set_xticklabels([lbl for _, lbl in scenarios], fontsize=9)
-    max_y = max(lookup[(sc, "baseline_static_greedy")]["total_cost_usd_mean"] + lookup[(sc, "baseline_static_greedy")]["total_cost_usd_std"] for sc, _ in scenarios)
-    ax.set_ylim(0, max_y * 1.18)
-    ax.grid(axis="y", linestyle="--", alpha=0.35)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
+    max_y = max(r["total_cost_usd_mean"] + r["total_cost_usd_std"] for r in summary)
+    ax.set_ylim(0, max_y * 1.12)
 
     ax2 = axes[1]
-    for i, strat in enumerate(strategies):
+    for i, strat in enumerate(STRATEGIES):
         vals = [lookup[(sc, strat)]["on_time_rate_pct_mean"] for sc, _ in scenarios]
-        bars = ax2.bar(
-            x + (i - 1) * w, vals, width=w,
-            color=PALETTE[strat], label=LABELS[strat], edgecolor="#FFFFFF", linewidth=0.8
-        )
-        for bar, v in zip(bars, vals):
-            ax2.text(
-                bar.get_x() + bar.get_width() / 2, v + 1.1, f"{v:.1f}%",
-                ha="center", va="bottom", fontsize=7.8, fontweight="bold", color="#1E293B"
-            )
-    ax2.set_title("On-Time Delivery SLA Compliance (%)", fontsize=10.8, fontweight="bold", pad=10)
+        und = [lookup[(sc, strat)]["undelivered_orders_mean"] for sc, _ in scenarios]
+        bars = ax2.bar(x + offsets(i), vals, width=w, color=PALETTE[strat], edgecolor="#FFFFFF", linewidth=0.6)
+        for bar, v, u in zip(bars, vals, und):
+            ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.8, f"{v:.0f}", ha="center", va="bottom",
+                     fontsize=6.6, fontweight="bold", color="#1E293B", rotation=90)
+            if u >= 0.05:
+                ax2.text(bar.get_x() + bar.get_width() / 2, 3, f"u={u:.1f}", ha="center", va="bottom",
+                         fontsize=6.2, color="#FFFFFF", rotation=90, fontweight="bold")
+    ax2.set_title("On-Time Delivery (%) — labels: u = mean undelivered orders", fontsize=10.5, fontweight="bold", pad=10)
     ax2.set_ylabel("Mean On-Time Delivery Rate (%)", fontsize=9.5, color="#334155")
-    ax2.set_xticks(x)
-    ax2.set_xticklabels([lbl for _, lbl in scenarios], fontsize=9)
-    ax2.set_ylim(45, 108)
-    ax2.grid(axis="y", linestyle="--", alpha=0.35)
-    ax2.spines["top"].set_visible(False)
-    ax2.spines["right"].set_visible(False)
+    ax2.set_ylim(0, 118)
 
-    handles, labels = ax.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.01), ncol=3, frameon=False, fontsize=9.2)
+    ax3 = axes[2]
+    pair = ["rolling_ortools_telemetry_nogov", "governed_control_tower"]
+    w3 = 0.34
+    for j, strat in enumerate(pair):
+        vals = [lookup[(sc, strat)]["total_route_changes_mean"] for sc, _ in scenarios]
+        bars = ax3.bar(x + (j - 0.5) * w3, vals, width=w3, color=PALETTE[strat], label=LABELS[strat],
+                       edgecolor="#FFFFFF", linewidth=0.6)
+        for bar, v in zip(bars, vals):
+            ax3.text(bar.get_x() + bar.get_width() / 2, v + 1.5, f"{v:.0f}", ha="center", va="bottom",
+                     fontsize=8, fontweight="bold", color="#1E293B")
+    for k, (sc, _) in enumerate(scenarios):
+        red = lookup[(sc, "governed_control_tower")]["gov_on_vs_off_churn_reduction_pct"]
+        top = max(lookup[(sc, p_)]["total_route_changes_mean"] for p_ in pair)
+        ax3.text(k, top + 14, f"{red:+.0f}% churn" if red < 0 else f"-{red:.0f}% churn", ha="center",
+                 va="bottom", fontsize=9, fontweight="bold", color="#0F766E" if red >= 0 else "#B91C1C")
+    ax3.set_title("Governance Ablation: Stop-to-Vehicle Reassignments (same telemetry)", fontsize=10.5, fontweight="bold", pad=10)
+    ax3.set_ylabel("Mean Route Plan Changes per Shift", fontsize=9.5, color="#334155")
+    ax3.set_ylim(0, max(r["total_route_changes_mean"] for r in summary if r["strategy"] in pair) * 1.3 + 5)
+    ax3.legend(loc="upper left", frameon=False, fontsize=8)
+
+    for a_ in axes:
+        a_.set_xticks(x)
+        a_.set_xticklabels([lbl for _, lbl in scenarios], fontsize=9)
+        a_.grid(axis="y", linestyle="--", alpha=0.35)
+        a_.spines["top"].set_visible(False)
+        a_.spines["right"].set_visible(False)
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=5, frameon=False, fontsize=8.8)
     fig.suptitle(
-        "Measured Simulation Benchmark (60 Full-Shift Runs: 4 Stress Regimes x 3 Strategies x 5 Seeds)",
-        fontsize=12.0, fontweight="bold", y=1.07, color="#0F172A"
+        f"Measured Simulation Benchmark ({data['metadata']['total_runs']} Full-Shift Runs: 4 Stress Regimes x 5 Strategies x {len(n_seeds)} Seeds; "
+        "seeded simulation with time-bounded OR-Tools search)",
+        fontsize=12.0, fontweight="bold", y=1.07, color="#0F172A",
     )
     plt.tight_layout()
-    fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    fig.savefig(out_path, dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
 def make_disruption_timeline(data: Dict[str, Any], audit: List[Dict[str, Any]], out_path: Path) -> None:
     tl = data["timelines_seed0"]["compounding_crisis"]
-    strategies = [
-        "baseline_static_greedy",
-        "tier1_rolling_ortools",
-        "tier2_governed_control_tower",
-    ]
+    strategies = ["static_append", "smart_insertion", "rolling_ortools_blind",
+                  "rolling_ortools_telemetry_nogov", "governed_control_tower"]
 
     fig, axes = plt.subplots(2, 1, figsize=(12.2, 6.8), dpi=180, sharex=True, gridspec_kw={"height_ratios": [1.35, 1.0]})
     fig.patch.set_facecolor("#FFFFFF")
@@ -246,12 +258,11 @@ def make_disruption_timeline(data: Dict[str, Any], audit: List[Dict[str, Any]], 
     ax.spines["right"].set_visible(False)
 
     ax2 = axes[1]
-    tier_y = {"NO_OP": 0, "L1_ESCALATE": 1, "L2_GUARDED_COMMIT": 2, "L3_AUTO_COMMIT": 3}
+    tier_y = {"REJECT_NO_OP": 0, "ESCALATE_HOLD": 1, "AUTO_COMMIT": 2}
     tier_colors = {
-        "NO_OP": "#94A3B8",
-        "L1_ESCALATE": "#D97706",
-        "L2_GUARDED_COMMIT": "#2563EB",
-        "L3_AUTO_COMMIT": "#0F766E",
+        "REJECT_NO_OP": "#94A3B8",
+        "ESCALATE_HOLD": "#D97706",
+        "AUTO_COMMIT": "#0F766E",
     }
     for rec in audit:
         t = rec["sim_time"]
@@ -263,11 +274,11 @@ def make_disruption_timeline(data: Dict[str, Any], audit: List[Dict[str, Any]], 
 
     for b_t in (135, 255):
         ax2.axvline(b_t, color="#DC2626", linestyle="--", lw=1.1, alpha=0.65)
-    ax2.set_yticks([0, 1, 2, 3])
-    ax2.set_yticklabels(["NO_OP\n(Shadow Reject)", "L1 Escalate\n(High Churn)", "L2 Guarded\nCommit", "L3 Auto\nCommit"], fontsize=8.6)
+    ax2.set_yticks([0, 1, 2])
+    ax2.set_yticklabels(["REJECT_NO_OP\n(Shadow Reject)", "ESCALATE_HOLD\n(Pending Human)", "AUTO_COMMIT"], fontsize=8.6)
     ax2.set_xlabel("Shift Elapsed Time (Minutes from 08:00 Start; 540 min = 17:00)", fontsize=9.5, color="#334155")
-    ax2.set_ylabel("Governance Tier", fontsize=9.5, fontweight="bold", color="#1E293B")
-    ax2.set_ylim(-0.6, 3.6)
+    ax2.set_ylabel("Governance Decision", fontsize=9.5, fontweight="bold", color="#1E293B")
+    ax2.set_ylim(-0.6, 2.6)
     ax2.grid(True, axis="x", linestyle="--", alpha=0.3)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)

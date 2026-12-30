@@ -1,4 +1,4 @@
-"""Google OR-Tools Dynamic VRPTW Solver and Baseline Greedy Patcher."""
+"""Google OR-Tools Dynamic VRPTW Solver, append-only patcher and cheapest-insertion patcher."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from src.models import (
 
 
 def time_of_day_congestion(t_min: float) -> float:
-    """Deterministic baseline urban congestion wave (SVRPBench-inspired)."""
+    """Fixed baseline urban congestion wave (SVRPBench-inspired)."""
     if 30.0 <= t_min <= 120.0:
         return 1.25
     if 420.0 <= t_min <= 540.0:
@@ -41,7 +41,7 @@ def estimated_travel_minutes(
     corridor_multipliers: Optional[Dict[str, float]] = None,
     uncertainty_buffer: float = 1.0,
 ) -> float:
-    """Deterministic planning estimate of travel time between two points."""
+    """Nominal planning estimate of travel time between two points."""
     dist = manhattan_road_distance(x1, y1, x2, y2)
     base_min = dist / BASE_SPEED_KM_PER_MIN
     tod = time_of_day_congestion(current_time)
@@ -247,5 +247,71 @@ def greedy_patch_orders(
         if best_vid is not None:
             routes[best_vid].append(o.order_id)
             cap_used[best_vid] += o.demand
+
+    return routes, (time.perf_counter() - t0) * 1000.0
+
+
+def _route_plan_cost(
+    start_state: Tuple[float, float, float, int],
+    seq: List[str],
+    orders_by_id: Dict[str, Order],
+) -> float:
+    """Nominal projected cost of one route: distance + time + priority-weighted lateness + return leg."""
+    cx, cy, t, _ = start_state
+    cost = 0.0
+    for oid in seq:
+        o = orders_by_id[oid]
+        dist = manhattan_road_distance(cx, cy, o.x, o.y)
+        travel = estimated_travel_minutes(cx, cy, o.x, o.y, current_time=t)
+        arrival = max(t + travel, o.tw_start)
+        late = max(0.0, arrival - o.tw_end)
+        cost += dist * COST_PER_KM_USD + travel * COST_PER_ACTIVE_MIN_USD
+        if late > 0.0:
+            cost += (SLA_BREACH_BASE_USD + late * SLA_BREACH_PER_MIN_USD) * (2.0 if o.priority == "express" else 1.0)
+        t = arrival + o.service_time
+        cx, cy = o.x, o.y
+    if seq:
+        d_ret = manhattan_road_distance(cx, cy, DEPOT_XY[0], DEPOT_XY[1])
+        t_ret = estimated_travel_minutes(cx, cy, DEPOT_XY[0], DEPOT_XY[1], current_time=t)
+        cost += d_ret * COST_PER_KM_USD + t_ret * COST_PER_ACTIVE_MIN_USD
+    return cost
+
+
+def cheapest_insertion_orders(
+    vehicles: List[Vehicle],
+    unassigned_orders: List[Order],
+    orders_by_id: Dict[str, Order],
+    current_time: float,
+) -> Tuple[Dict[str, List[str]], float]:
+    """Strong operational baseline: keep existing routes, insert each new/stranded order at the
+    minimum marginal-cost position (distance + time + lateness) across all capacity-feasible routes."""
+    t0 = time.perf_counter()
+    active_vehicles = [v for v in vehicles if v.status == "active"]
+    routes: Dict[str, List[str]] = {v.vehicle_id: list(v.route) for v in active_vehicles}
+    starts = {v.vehicle_id: effective_vehicle_state(v, orders_by_id, current_time) for v in active_vehicles}
+    eff_cap = {vid: st[3] for vid, st in starts.items()}
+    cap_used = {
+        vid: sum(orders_by_id[oid].demand for oid in seq if oid in orders_by_id) for vid, seq in routes.items()
+    }
+    route_cost = {vid: _route_plan_cost(starts[vid], seq, orders_by_id) for vid, seq in routes.items()}
+
+    for o in sorted(unassigned_orders, key=lambda x: (x.tw_end, x.order_id)):
+        best: Optional[Tuple[str, int]] = None
+        best_delta = float("inf")
+        best_cost = 0.0
+        for vid, seq in routes.items():
+            if cap_used[vid] + o.demand > eff_cap[vid]:
+                continue
+            for pos in range(len(seq) + 1):
+                cand = seq[:pos] + [o.order_id] + seq[pos:]
+                c = _route_plan_cost(starts[vid], cand, orders_by_id)
+                delta = c - route_cost[vid]
+                if delta < best_delta - 1e-9:
+                    best_delta, best, best_cost = delta, (vid, pos), c
+        if best is not None:
+            vid, pos = best
+            routes[vid].insert(pos, o.order_id)
+            cap_used[vid] += o.demand
+            route_cost[vid] = best_cost
 
     return routes, (time.perf_counter() - t0) * 1000.0

@@ -1,11 +1,11 @@
 """Governed Multi-Agent Exception Control Tower.
 
-Four specialized, deterministic-plus-policy agents:
+Four specialized agents (rule-based monitoring/triage, OR-Tools optimization, policy governance):
   1. MonitorAgent: Tracks corridor speed drift, new rush orders, and vehicle breakdowns.
   2. RiskTriageAgent: Computes live corridor risk multipliers and proactive stochastic safety buffers.
   3. OptimizerAgent: Runs Google OR-Tools rolling-horizon dynamic VRPTW with risk-adjusted matrices.
   4. GovernancePolicyAgent: Performs counterfactual shadow-mode evaluation of candidate vs. incumbent
-     routes, applies L1/L2/L3 scoped autonomy guardrails, and writes an immutable audit ledger.
+     routes, applies AUTO_COMMIT / REJECT_NO_OP / ESCALATE_HOLD guardrails, and writes a structured JSON decision log.
 """
 
 from __future__ import annotations
@@ -82,14 +82,21 @@ class RiskTriageAgent:
 
 
 class GovernancePolicyAgent:
-    """Counterfactual Shadow Sandbox + L1/L2/L3 Scoped Autonomy Engine."""
+    """Counterfactual Shadow Sandbox with three honest, code-exercised decision states.
+
+    AUTO_COMMIT   candidate clears the net-improvement threshold and driver churn is within guardrail.
+    REJECT_NO_OP  candidate fails the net-improvement or churn-to-benefit guardrail (prevents thrashing).
+    ESCALATE_HOLD candidate is beneficial but exceeds the autonomous churn guardrail: incumbent routes are
+                  held and a pending human-approval packet is logged. No human approval is simulated.
+    """
+
+    CHURN_GUARDRAIL = 0.70  # max share of already-assigned pending stops that may change vehicle autonomously
 
     def __init__(self) -> None:
         self.audit_ledger: List[DecisionAuditRecord] = []
-        self.l3_auto_commits = 0
-        self.l2_guarded_commits = 0
-        self.l1_escalations = 0
-        self.shadow_rejections = 0
+        self.auto_commits = 0
+        self.rejections = 0
+        self.escalations_held = 0
 
     @staticmethod
     def shadow_evaluate_plan(
@@ -101,7 +108,8 @@ class GovernancePolicyAgent:
         corridor_multipliers: Dict[str, float],
         uncertainty_buffer: float,
     ) -> Tuple[float, int, int]:
-        """Project total cost, SLA breaches, and unserved count for a candidate route plan."""
+        """Project total cost, SLA breaches, and unserved count for a candidate route plan
+        (uses the optimizer's own planning assumptions, so it is a model-based check, not ground truth)."""
         assigned = set()
         total_cost = 0.0
         breaches = 0
@@ -133,7 +141,6 @@ class GovernancePolicyAgent:
                     total_cost += (SLA_BREACH_BASE_USD + late * SLA_BREACH_PER_MIN_USD) * prio
                 t = arrival + o.service_time
                 cx, cy = o.x, o.y
-            # Return-to-depot leg cost
             if seq:
                 d_ret = manhattan_road_distance(cx, cy, DEPOT_XY[0], DEPOT_XY[1])
                 t_ret = estimated_travel_minutes(
@@ -154,14 +161,17 @@ class GovernancePolicyAgent:
         return total_cost, breaches, unserved
 
     @staticmethod
-    def compute_route_churn(
+    def count_stop_reassignments(
         incumbent: Dict[str, List[str]], candidate: Dict[str, List[str]]
-    ) -> float:
-        all_vids = sorted(set(incumbent.keys()) | set(candidate.keys()))
-        if not all_vids:
-            return 0.0
-        changed = sum(1 for vid in all_vids if incumbent.get(vid, []) != candidate.get(vid, []))
-        return changed / len(all_vids)
+    ) -> Tuple[int, int]:
+        """Return (stops moved to a different vehicle or dropped, already-assigned pending stops)."""
+        inc_assign = {oid: vid for vid, seq in incumbent.items() for oid in seq}
+        cand_assign = {oid: vid for vid, seq in candidate.items() for oid in seq}
+        moved = sum(1 for oid, vid in inc_assign.items() if cand_assign.get(oid) != vid)
+        return moved, len(inc_assign)
+
+    def _record(self, **kw) -> None:
+        self.audit_ledger.append(DecisionAuditRecord(**kw))
 
     def evaluate_and_govern(
         self,
@@ -176,8 +186,8 @@ class GovernancePolicyAgent:
         corridor_multipliers: Dict[str, float],
         uncertainty_buffer: float,
         solve_time_ms: float,
-    ) -> Tuple[Dict[str, List[str]], bool]:
-        """Apply shadow-mode counterfactual check + L1/L2/L3 authority guardrails."""
+    ) -> Tuple[Dict[str, List[str]], bool, str]:
+        """Shadow-evaluate candidate vs incumbent and return (routes, committed, decision_state)."""
         inc_cost, inc_breaches, inc_unserved = self.shadow_evaluate_plan(
             incumbent_routes, vehicles, pending_orders, orders_by_id,
             sim_time, corridor_multipliers, uncertainty_buffer,
@@ -187,89 +197,42 @@ class GovernancePolicyAgent:
             sim_time, corridor_multipliers, uncertainty_buffer,
         )
         savings = inc_cost - cand_cost
-        churn = self.compute_route_churn(incumbent_routes, candidate_routes)
+        moved, n_assigned = self.count_stop_reassignments(incumbent_routes, candidate_routes)
+        churn = moved / max(1, n_assigned)
+        identical = all(
+            incumbent_routes.get(k, []) == candidate_routes.get(k, [])
+            for k in set(incumbent_routes) | set(candidate_routes)
+        )
 
-        # Decision policy:
-        # 1) Mandatory rescue / unserved reduction -> L2 Guarded Commit (or L3 if also cheaper)
-        if cand_unserved < inc_unserved:
-            tier = "L3_AUTO_COMMIT" if savings >= 0 else "L2_GUARDED_COMMIT"
-            if tier == "L3_AUTO_COMMIT":
-                self.l3_auto_commits += 1
-            else:
-                self.l2_guarded_commits += 1
-            rec = DecisionAuditRecord(
-                sim_time=round(sim_time, 1),
-                trigger_type=trigger_type,
-                affected_corridors=affected_corridors,
-                autonomy_tier=tier,
-                action_taken="COMMIT_REOPTIMIZED",
-                incumbent_proj_cost=round(inc_cost, 2),
-                candidate_proj_cost=round(cand_cost, 2),
-                projected_savings=round(savings, 2),
-                incumbent_proj_breaches=inc_breaches,
-                candidate_proj_breaches=cand_breaches,
-                route_churn_ratio=round(churn, 3),
-                solve_time_ms=round(solve_time_ms, 2),
-                rationale=f"Rescued {inc_unserved - cand_unserved} unassigned/stranded order(s); projected delta {savings:+.2f} USD.",
-            )
-            self.audit_ledger.append(rec)
-            return candidate_routes, True
+        beneficial = (not identical) and (
+            cand_unserved < inc_unserved
+            or savings >= 20.0
+            or (cand_breaches < inc_breaches and savings >= -30.0)
+        )
 
-        # 2) Clear net economic or SLA improvement within L3 autonomous guardrail
-        if (savings >= 20.0 or (cand_breaches < inc_breaches and savings >= -30.0)) and churn <= 0.85:
-            self.l3_auto_commits += 1
-            rec = DecisionAuditRecord(
-                sim_time=round(sim_time, 1),
-                trigger_type=trigger_type,
-                affected_corridors=affected_corridors,
-                autonomy_tier="L3_AUTO_COMMIT",
-                action_taken="COMMIT_REOPTIMIZED",
-                incumbent_proj_cost=round(inc_cost, 2),
-                candidate_proj_cost=round(cand_cost, 2),
-                projected_savings=round(savings, 2),
-                incumbent_proj_breaches=inc_breaches,
-                candidate_proj_breaches=cand_breaches,
-                route_churn_ratio=round(churn, 3),
-                solve_time_ms=round(solve_time_ms, 2),
-                rationale=f"Passed shadow counterfactual check: saved {savings:.2f} USD and {inc_breaches - cand_breaches} SLA breach(es).",
-            )
-            self.audit_ledger.append(rec)
-            return candidate_routes, True
+        if beneficial and churn <= self.CHURN_GUARDRAIL:
+            state, action, chosen, committed = "AUTO_COMMIT", "COMMIT_REOPTIMIZED", candidate_routes, True
+            self.auto_commits += 1
+            why = (f"Shadow check: projected delta {savings:+.2f} USD, unserved {inc_unserved}->{cand_unserved}, "
+                   f"breaches {inc_breaches}->{cand_breaches}; {moved} stop reassignment(s) ({churn:.0%}) within guardrail.")
+        elif beneficial:
+            state, action, chosen, committed = "ESCALATE_HOLD", "HOLD_PENDING_HUMAN_APPROVAL", incumbent_routes, False
+            self.escalations_held += 1
+            why = (f"Beneficial candidate (projected delta {savings:+.2f} USD) exceeds autonomous churn guardrail: "
+                   f"{moved} stop reassignment(s) ({churn:.0%} > {self.CHURN_GUARDRAIL:.0%}). Incumbent held; "
+                   f"pending human-approval packet logged (no approval simulated).")
+        else:
+            state, action, chosen, committed = "REJECT_NO_OP", "RETAIN_INCUMBENT", incumbent_routes, False
+            self.rejections += 1
+            why = (f"Shadow check rejected re-dispatch: projected delta {savings:+.2f} USD, "
+                   f"{moved} stop reassignment(s); below net-improvement guardrail.")
 
-        # 3) High-churn / high-cost-delta shock -> L1 Human Escalation (retain incumbent safely in auto loop)
-        if churn > 0.85 and savings > 0.0:
-            self.l1_escalations += 1
-            # In supervised control tower mode, L1 escalations with >$150 savings are approved by duty dispatcher
-            approved = savings >= 150.0
-            rec = DecisionAuditRecord(
-                sim_time=round(sim_time, 1),
-                trigger_type=trigger_type,
-                affected_corridors=affected_corridors,
-                autonomy_tier="L1_ESCALATE",
-                action_taken="COMMIT_REOPTIMIZED" if approved else "ESCALATE_HUMAN",
-                incumbent_proj_cost=round(inc_cost, 2),
-                candidate_proj_cost=round(cand_cost, 2),
-                projected_savings=round(savings, 2),
-                incumbent_proj_breaches=inc_breaches,
-                candidate_proj_breaches=cand_breaches,
-                route_churn_ratio=round(churn, 3),
-                solve_time_ms=round(solve_time_ms, 2),
-                rationale=(
-                    f"High fleet churn ({churn:.0%}) escalated to L1 duty dispatcher; "
-                    + ("approved due to >$150 projected savings." if approved else "held incumbent to avoid unnecessary driver churn.")
-                ),
-            )
-            self.audit_ledger.append(rec)
-            return (candidate_routes, True) if approved else (incumbent_routes, False)
-
-        # 4) Shadow rejection: candidate does not beat incumbent meaningfully -> avoid thrashing
-        self.shadow_rejections += 1
-        rec = DecisionAuditRecord(
+        self._record(
             sim_time=round(sim_time, 1),
             trigger_type=trigger_type,
             affected_corridors=affected_corridors,
-            autonomy_tier="NO_OP",
-            action_taken="RETAIN_INCUMBENT",
+            autonomy_tier=state,
+            action_taken=action,
             incumbent_proj_cost=round(inc_cost, 2),
             candidate_proj_cost=round(cand_cost, 2),
             projected_savings=round(savings, 2),
@@ -277,10 +240,9 @@ class GovernancePolicyAgent:
             candidate_proj_breaches=cand_breaches,
             route_churn_ratio=round(churn, 3),
             solve_time_ms=round(solve_time_ms, 2),
-            rationale=f"Shadow sandbox rejected re-dispatch (projected savings {savings:+.2f} USD below guardrail).",
+            rationale=why,
         )
-        self.audit_ledger.append(rec)
-        return incumbent_routes, False
+        return chosen, committed, state
 
 
 class ControlTowerOrchestrator:
@@ -300,7 +262,7 @@ class ControlTowerOrchestrator:
         orders_by_id: Dict[str, Order],
         shift_end: float,
         time_limit_ms: int = 350,
-    ) -> Tuple[Dict[str, List[str]], bool, float]:
+    ) -> Tuple[Dict[str, List[str]], bool, float, str]:
         observed = self.monitor.get_observed_multipliers()
         risk_mults, buffer, affected = self.triage.compute_risk_profile(
             observed, pending_orders, sim_time
@@ -316,7 +278,7 @@ class ControlTowerOrchestrator:
             uncertainty_buffer=buffer,
             time_limit_ms=time_limit_ms,
         )
-        chosen, committed = self.governance.evaluate_and_govern(
+        chosen, committed, state = self.governance.evaluate_and_govern(
             sim_time=sim_time,
             trigger_type=trigger_type,
             affected_corridors=affected,
@@ -329,4 +291,4 @@ class ControlTowerOrchestrator:
             uncertainty_buffer=buffer,
             solve_time_ms=solve_ms,
         )
-        return chosen, committed, solve_ms
+        return chosen, committed, solve_ms, state

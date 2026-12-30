@@ -1,4 +1,7 @@
-"""Multi-scenario, multi-seed validation suite for the Autonomous Freight Disruption Control Tower."""
+"""Multi-scenario, multi-seed validation suite (4 regimes x 5 strategies x 20 seeds = 400 runs).
+
+Seeded simulation with time-bounded OR-Tools search: results can shift slightly with machine speed.
+"""
 
 from __future__ import annotations
 
@@ -7,148 +10,145 @@ import json
 import os
 import time
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List
 
 import numpy as np
 
-from src.simulator import build_standard_scenarios, run_simulation
+from src.simulator import (
+    GOVERNED,
+    ROLLING_TELEMETRY_NOGOV,
+    SMART_INSERTION,
+    STATIC_APPEND,
+    STRATEGIES,
+    build_standard_scenarios,
+    run_simulation,
+)
 
-STRATEGIES = [
-    "baseline_static_greedy",
-    "tier1_rolling_ortools",
-    "tier2_governed_control_tower",
-]
-SEEDS = [101, 202, 303, 404, 505]
+SEEDS = list(range(101, 121))
+SOLVER_TIME_LIMIT_MS = 120
+
+
+def _run_one(args):
+    cfg, strat, seed, tl = args
+    metrics, audit = run_simulation(cfg=cfg, strategy=strat, seed=seed, solver_time_limit_ms=tl)
+    return metrics.to_summary_dict(), metrics.timeline, [r.to_dict() for r in audit]
 
 
 def run_full_benchmark(
     output_dir: str = "results",
     seeds: List[int] = SEEDS,
-    solver_time_limit_ms: int = 240,
+    solver_time_limit_ms: int = SOLVER_TIME_LIMIT_MS,
+    workers: int = max(1, (os.cpu_count() or 2) - 1),
 ) -> Dict[str, Any]:
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
-
     scenarios = build_standard_scenarios()
+    jobs = [(cfg, strat, seed, solver_time_limit_ms) for cfg in scenarios for strat in STRATEGIES for seed in seeds]
+
+    t_start = time.perf_counter()
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            results = list(ex.map(_run_one, jobs, chunksize=2))
+    else:
+        results = [_run_one(j) for j in jobs]
+    elapsed_s = round(time.perf_counter() - t_start, 2)
+
     all_runs: List[Dict[str, Any]] = []
     timelines: Dict[str, Dict[str, List[Dict[str, Any]]]] = defaultdict(dict)
     sample_audit: List[Dict[str, Any]] = []
+    for (cfg, strat, seed, _), (row, timeline, audit) in zip(jobs, results):
+        all_runs.append(row)
+        if seed == seeds[0]:
+            timelines[cfg.name][strat] = timeline
+        if cfg.name == "compounding_crisis" and strat == GOVERNED and seed == seeds[0]:
+            sample_audit = audit
 
-    t_start = time.perf_counter()
-    for cfg in scenarios:
-        for strat in STRATEGIES:
-            for seed in seeds:
-                metrics, audit = run_simulation(
-                    cfg=cfg,
-                    strategy=strat,
-                    seed=seed,
-                    solver_time_limit_ms=solver_time_limit_ms,
-                )
-                all_runs.append(metrics.to_summary_dict())
-                if seed == seeds[0]:
-                    timelines[cfg.name][strat] = metrics.timeline
-                if cfg.name == "compounding_crisis" and strat == "tier2_governed_control_tower" and seed == seeds[0]:
-                    sample_audit = [r.to_dict() for r in audit]
-
-    elapsed_s = round(time.perf_counter() - t_start, 2)
-
-    # Aggregate means and stds per (scenario, strategy)
     grouped: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)
     for r in all_runs:
         grouped[(r["scenario"], r["strategy"])].append(r)
 
+    def m(runs, key):
+        return float(np.mean([x[key] for x in runs]))
+
     summary_rows: List[Dict[str, Any]] = []
     for cfg in scenarios:
-        base_runs = grouped[(cfg.name, "baseline_static_greedy")]
-        base_cost = float(np.mean([x["total_cost_usd"] for x in base_runs]))
-        base_ot = float(np.mean([x["on_time_rate_pct"] for x in base_runs]))
+        append_cost = m(grouped[(cfg.name, STATIC_APPEND)], "total_cost_usd")
+        smart_runs = grouped[(cfg.name, SMART_INSERTION)]
+        smart_cost = m(smart_runs, "total_cost_usd")
+        smart_ot = m(smart_runs, "on_time_rate_pct")
+        nogov_changes = m(grouped[(cfg.name, ROLLING_TELEMETRY_NOGOV)], "total_route_changes")
+        gov_changes = m(grouped[(cfg.name, GOVERNED)], "total_route_changes")
+        churn_reduction = 100.0 * (nogov_changes - gov_changes) / max(1e-9, nogov_changes)
 
         for strat in STRATEGIES:
             runs = grouped[(cfg.name, strat)]
-            mean_cost = float(np.mean([x["total_cost_usd"] for x in runs]))
-            std_cost = float(np.std([x["total_cost_usd"] for x in runs]))
-            mean_ot = float(np.mean([x["on_time_rate_pct"] for x in runs]))
-            mean_breaches = float(np.mean([x["sla_breach_count"] for x in runs]))
-            mean_unserved = float(np.mean([x["unserved_orders"] for x in runs]))
-            mean_late = float(np.mean([x["total_lateness_min"] for x in runs]))
-            mean_dist = float(np.mean([x["total_distance_km"] for x in runs]))
-            mean_op = float(np.mean([x["operating_cost_usd"] for x in runs]))
-            mean_sla_pen = float(np.mean([x["sla_penalty_usd"] for x in runs]))
-            mean_uns_pen = float(np.mean([x["unserved_penalty_usd"] for x in runs]))
-            mean_solve = float(np.mean([x["avg_solve_time_ms"] for x in runs]))
-            mean_commits = float(np.mean([x["reopt_commits"] for x in runs]))
-            mean_l3 = float(np.mean([x["l3_auto_commits"] for x in runs]))
-            mean_l2 = float(np.mean([x["l2_guarded_commits"] for x in runs]))
-            mean_l1 = float(np.mean([x["l1_escalations"] for x in runs]))
-            mean_rej = float(np.mean([x["shadow_rejections"] for x in runs]))
-
-            cost_reduction_pct = 100.0 * (base_cost - mean_cost) / max(1e-6, base_cost)
-            ot_gain_pp = mean_ot - base_ot
-
+            mean_cost = m(runs, "total_cost_usd")
             summary_rows.append(
                 {
                     "scenario": cfg.name,
                     "scenario_label": cfg.label,
                     "strategy": strat,
                     "n_seeds": len(runs),
+                    "total_orders_mean": round(m(runs, "total_orders"), 2),
                     "total_cost_usd_mean": round(mean_cost, 2),
-                    "total_cost_usd_std": round(std_cost, 2),
-                    "cost_reduction_vs_baseline_pct": round(cost_reduction_pct, 2),
-                    "on_time_rate_pct_mean": round(mean_ot, 2),
-                    "on_time_gain_vs_baseline_pp": round(ot_gain_pp, 2),
-                    "sla_breaches_mean": round(mean_breaches, 2),
-                    "unserved_orders_mean": round(mean_unserved, 2),
-                    "total_lateness_min_mean": round(mean_late, 2),
-                    "total_distance_km_mean": round(mean_dist, 2),
-                    "operating_cost_usd_mean": round(mean_op, 2),
-                    "sla_penalty_usd_mean": round(mean_sla_pen, 2),
-                    "unserved_penalty_usd_mean": round(mean_uns_pen, 2),
-                    "avg_solve_time_ms_mean": round(mean_solve, 2),
-                    "reopt_commits_mean": round(mean_commits, 2),
-                    "l3_auto_commits_mean": round(mean_l3, 2),
-                    "l2_guarded_commits_mean": round(mean_l2, 2),
-                    "l1_escalations_mean": round(mean_l1, 2),
-                    "shadow_rejections_mean": round(mean_rej, 2),
+                    "total_cost_usd_std": round(float(np.std([x["total_cost_usd"] for x in runs])), 2),
+                    "cost_reduction_vs_static_append_pct": round(100.0 * (append_cost - mean_cost) / max(1e-6, append_cost), 2),
+                    "cost_reduction_vs_smart_insertion_pct": round(100.0 * (smart_cost - mean_cost) / max(1e-6, smart_cost), 2),
+                    "on_time_rate_pct_mean": round(m(runs, "on_time_rate_pct"), 2),
+                    "on_time_gain_vs_smart_insertion_pp": round(m(runs, "on_time_rate_pct") - smart_ot, 2),
+                    "sla_breaches_mean": round(m(runs, "sla_breach_count"), 2),
+                    "undelivered_orders_mean": round(m(runs, "undelivered_orders"), 2),
+                    "total_lateness_min_mean": round(m(runs, "total_lateness_min"), 2),
+                    "total_distance_km_mean": round(m(runs, "total_distance_km"), 2),
+                    "operating_cost_usd_mean": round(m(runs, "operating_cost_usd"), 2),
+                    "sla_penalty_usd_mean": round(m(runs, "sla_penalty_usd"), 2),
+                    "undelivered_penalty_usd_mean": round(m(runs, "unserved_penalty_usd"), 2),
+                    "avg_solve_time_ms_mean": round(m(runs, "avg_solve_time_ms"), 2),
+                    "replan_commits_mean": round(m(runs, "replan_commits"), 2),
+                    "replan_rejections_mean": round(m(runs, "replan_rejections"), 2),
+                    "escalations_held_mean": round(m(runs, "escalations_held"), 2),
+                    "auto_commits_mean": round(m(runs, "auto_commits"), 2),
+                    "total_route_changes_mean": round(m(runs, "total_route_changes"), 2),
+                    "gov_on_vs_off_churn_reduction_pct": round(churn_reduction, 2),
                 }
             )
 
     payload = {
         "metadata": {
-            "evaluation_type": "Measured (simulation/prototype)",
+            "evaluation_type": "Measured (simulation/prototype); seeded simulation with time-bounded OR-Tools search",
             "seeds": seeds,
             "n_scenarios": len(scenarios),
             "n_strategies": len(STRATEGIES),
+            "strategies": STRATEGIES,
             "total_runs": len(all_runs),
             "wall_time_sec": elapsed_s,
             "solver_time_limit_ms": solver_time_limit_ms,
+            "route_changes_definition": "count of already-assigned pending stops moved to a different vehicle (or dropped) by a committed re-plan",
         },
         "summary": summary_rows,
         "runs": all_runs,
         "timelines_seed0": timelines,
     }
-
-    with open(out_path / "benchmark_results.json", "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
-
-    with open(out_path / "sample_audit_ledger.json", "w", encoding="utf-8") as f:
-        json.dump(sample_audit, f, indent=2)
-
-    if summary_rows:
-        with open(out_path / "scenario_summary.csv", "w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=list(summary_rows[0].keys()))
-            writer.writeheader()
-            writer.writerows(summary_rows)
+    (out_path / "benchmark_results.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    (out_path / "sample_audit_ledger.json").write_text(json.dumps(sample_audit, indent=2), encoding="utf-8")
+    with open(out_path / "scenario_summary.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(summary_rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(summary_rows)
 
     print(f"Completed {len(all_runs)} simulation runs in {elapsed_s}s.")
-    print(f"{'Scenario':<22} {'Strategy':<30} {'Total $':>9} {'vs Base':>8} {'On-Time%':>9} {'Breach':>7} {'Unsrv':>6} {'Solve ms':>9}")
-    print("-" * 108)
-    for row in summary_rows:
+    hdr = f"{'Scenario':<22} {'Strategy':<32} {'Cost $':>9} {'vsSmart':>8} {'OT%':>6} {'Undel':>6} {'Breach':>7} {'Commit':>7} {'Reject':>7} {'Esc':>5} {'Churn':>7}"
+    print(hdr)
+    print("-" * len(hdr))
+    for r in summary_rows:
         print(
-            f"{row['scenario']:<22} {row['strategy']:<30} "
-            f"{row['total_cost_usd_mean']:>9.2f} {row['cost_reduction_vs_baseline_pct']:>+7.1f}% "
-            f"{row['on_time_rate_pct_mean']:>8.1f}% {row['sla_breaches_mean']:>7.2f} "
-            f"{row['unserved_orders_mean']:>6.2f} {row['avg_solve_time_ms_mean']:>9.1f}"
+            f"{r['scenario']:<22} {r['strategy']:<32} {r['total_cost_usd_mean']:>9.2f} "
+            f"{r['cost_reduction_vs_smart_insertion_pct']:>+7.1f}% {r['on_time_rate_pct_mean']:>6.1f} "
+            f"{r['undelivered_orders_mean']:>6.2f} {r['sla_breaches_mean']:>7.2f} {r['replan_commits_mean']:>7.2f} "
+            f"{r['replan_rejections_mean']:>7.2f} {r['escalations_held_mean']:>5.2f} {r['total_route_changes_mean']:>7.2f}"
+            + (f"   gov churn reduction {r['gov_on_vs_off_churn_reduction_pct']:+.1f}%" if r["strategy"] == GOVERNED else "")
         )
     return payload
 

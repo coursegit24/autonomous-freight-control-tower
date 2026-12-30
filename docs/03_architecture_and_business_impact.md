@@ -1,5 +1,8 @@
 # Technical Architecture, Measured Results & Enterprise Business Implications
 
+> **Superseded (Dec 30, 2026):** This document describes the earlier 60-run / 5-seed evaluation and its `L1 / L2 / L3` tier labels, which were retired because `L2` never fired and `L1` was auto-approved in code. The current evaluation is the 400-run / 20-seed, five-strategy benchmark in [`../README.md`](../README.md), with honest governance states `AUTO_COMMIT`, `REJECT_NO_OP` and `ESCALATE_HOLD`. Where this document says "deterministic", read "seeded simulation with time-bounded OR-Tools search"; where it says "immutable ledger", read "structured JSON decision log".
+
+
 **Evaluation Classification:** All quantitative results in Section 2 are **Measured (simulation/prototype)** across 60 deterministic 9-hour regional freight shift runs. Enterprise operating-model implications in Section 4 are **Conceptual / Estimated, not measured in live production**.
 
 ---

@@ -9,7 +9,7 @@ outages, and mid-shift vehicle breakdowns.
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -35,10 +35,25 @@ from src.models import (
 )
 from src.solver import (
     estimated_travel_minutes,
+    cheapest_insertion_orders,
     greedy_patch_orders,
     solve_dynamic_vrptw,
     time_of_day_congestion,
 )
+
+
+STATIC_APPEND = "static_append"
+SMART_INSERTION = "smart_insertion"
+ROLLING_BLIND = "rolling_ortools_blind"
+ROLLING_TELEMETRY_NOGOV = "rolling_ortools_telemetry_nogov"
+GOVERNED = "governed_control_tower"
+STRATEGIES = [STATIC_APPEND, SMART_INSERTION, ROLLING_BLIND, ROLLING_TELEMETRY_NOGOV, GOVERNED]
+TELEMETRY_STRATEGIES = (ROLLING_TELEMETRY_NOGOV, GOVERNED)
+ROLLING_STRATEGIES = (ROLLING_BLIND, ROLLING_TELEMETRY_NOGOV, GOVERNED)
+
+
+def _assignments(vehicles: List[Vehicle]) -> Dict[str, str]:
+    return {oid: v.vehicle_id for v in vehicles if v.status == "active" for oid in v.route}
 
 
 def build_standard_scenarios() -> List[ScenarioConfig]:
@@ -269,24 +284,31 @@ def run_simulation(
     """Run one complete 9-hour freight shift simulation for a given strategy.
 
     Strategies:
-      - 'baseline_static_greedy': Shift-start OR-Tools plan + greedy insertion for rush/stranded orders.
-      - 'tier1_rolling_ortools': Rolling-horizon OR-Tools re-optimization (no risk buffering or governance).
-      - 'tier2_governed_control_tower': Full multi-agent control tower (Monitor + RiskTriage + OR-Tools +
-        Shadow-Sandbox L1/L2/L3 Governance).
+      - 'static_append': shift-start OR-Tools plan + append-only patching of new/stranded orders (weak reference baseline).
+      - 'smart_insertion': shift-start OR-Tools plan + cheapest-insertion of new/stranded orders (strong operational baseline).
+      - 'rolling_ortools_blind': rolling-horizon OR-Tools re-optimization, no live corridor telemetry, commits every re-solve.
+      - 'rolling_ortools_telemetry_nogov': rolling OR-Tools + live corridor telemetry + safety buffer, governance OFF (commits every re-solve).
+      - 'governed_control_tower': same telemetry + buffer, shadow governance ON (AUTO_COMMIT / REJECT_NO_OP / ESCALATE_HOLD).
     """
     vehicles, orders = generate_scenario_instance(cfg, seed)
     orders_by_id: Dict[str, Order] = {o.order_id: o for o in orders}
     # Separate RNG for stochastic travel execution so all strategies experience matched randomness
     exec_rng = np.random.default_rng(seed * 10007 + 17)
 
-    orchestrator = ControlTowerOrchestrator() if strategy == "tier2_governed_control_tower" else None
+    if strategy not in STRATEGIES:
+        raise ValueError(f"Unknown strategy: {strategy}")
+    uses_telemetry = strategy in TELEMETRY_STRATEGIES
+    orchestrator = ControlTowerOrchestrator() if uses_telemetry else None
     solve_times_ms: List[float] = []
     reopt_commits = 0
+    replan_rejections = 0
+    escalations_held = 0
+    total_route_changes = 0
     timeline: List[Dict[str, Any]] = []
 
     # Initial shift-start optimization at t=0 for base orders
     base_orders = [o for o in orders if o.release_time <= 0.0]
-    init_buffer = 1.08 if strategy == "tier2_governed_control_tower" else 1.0
+    init_buffer = 1.08 if uses_telemetry else 1.0
     init_routes, init_ms = solve_dynamic_vrptw(
         vehicles=vehicles,
         pending_orders=base_orders,
@@ -425,10 +447,12 @@ def run_simulation(
         ]
 
         if trigger_type is not None and pending_pool and t <= cfg.shift_duration_min:
-            if strategy == "baseline_static_greedy":
+            if strategy in (STATIC_APPEND, SMART_INSERTION):
                 unassigned = [o for o in pending_pool if o.status == "pending"]
                 if unassigned:
-                    patched, ms = greedy_patch_orders(vehicles, unassigned, orders_by_id, t)
+                    patcher = greedy_patch_orders if strategy == STATIC_APPEND else cheapest_insertion_orders
+                    before = _assignments(vehicles)
+                    patched, ms = patcher(vehicles, unassigned, orders_by_id, t)
                     solve_times_ms.append(ms)
                     for v in vehicles:
                         if v.status == "active":
@@ -436,44 +460,55 @@ def run_simulation(
                             for oid in v.route:
                                 orders_by_id[oid].status = "assigned"
                                 orders_by_id[oid].assigned_vehicle = v.vehicle_id
+                    after = _assignments(vehicles)
+                    total_route_changes += sum(1 for oid, vid in before.items() if after.get(oid) != vid)
                     reopt_commits += 1
 
-            elif strategy == "tier1_rolling_ortools":
-                # Re-optimize on disruptions, rush arrivals, or every 30 min epoch
+            elif strategy in ROLLING_STRATEGIES:
                 if trigger_type != "SCHEDULED_EPOCH" or (int(t) % 30 == 0):
-                    new_routes, ms = solve_dynamic_vrptw(
-                        vehicles=vehicles,
-                        pending_orders=pending_pool,
-                        orders_by_id=orders_by_id,
-                        current_time=t,
-                        shift_end=cfg.shift_duration_min,
-                        corridor_multipliers=None,  # blind to live corridor risk multipliers
-                        uncertainty_buffer=1.0,
-                        time_limit_ms=solver_time_limit_ms,
-                    )
-                    solve_times_ms.append(ms)
-                    for o in pending_pool:
-                        o.status = "pending"
-                        o.assigned_vehicle = None
-                    for v in vehicles:
-                        if v.status == "active":
-                            v.route = list(new_routes.get(v.vehicle_id, []))
-                            for oid in v.route:
-                                orders_by_id[oid].status = "assigned"
-                                orders_by_id[oid].assigned_vehicle = v.vehicle_id
-                    reopt_commits += 1
-
-            elif strategy == "tier2_governed_control_tower" and orchestrator is not None:
-                if trigger_type != "SCHEDULED_EPOCH" or (int(t) % 30 == 0):
-                    chosen, committed, ms = orchestrator.handle_epoch_or_event(
-                        sim_time=t,
-                        trigger_type=trigger_type,
-                        vehicles=vehicles,
-                        pending_orders=pending_pool,
-                        orders_by_id=orders_by_id,
-                        shift_end=cfg.shift_duration_min,
-                        time_limit_ms=solver_time_limit_ms,
-                    )
+                    before = _assignments(vehicles)
+                    if strategy == ROLLING_BLIND:
+                        new_routes, ms = solve_dynamic_vrptw(
+                            vehicles=vehicles,
+                            pending_orders=pending_pool,
+                            orders_by_id=orders_by_id,
+                            current_time=t,
+                            shift_end=cfg.shift_duration_min,
+                            corridor_multipliers=None,  # blind to live corridor telemetry
+                            uncertainty_buffer=1.0,
+                            time_limit_ms=solver_time_limit_ms,
+                        )
+                        chosen, committed = new_routes, True
+                    elif strategy == ROLLING_TELEMETRY_NOGOV and orchestrator is not None:
+                        observed = orchestrator.monitor.get_observed_multipliers()
+                        risk_mults, buffer, _ = orchestrator.triage.compute_risk_profile(
+                            observed, pending_pool, t
+                        )
+                        chosen, ms = solve_dynamic_vrptw(
+                            vehicles=vehicles,
+                            pending_orders=pending_pool,
+                            orders_by_id=orders_by_id,
+                            current_time=t,
+                            shift_end=cfg.shift_duration_min,
+                            corridor_multipliers=risk_mults,
+                            uncertainty_buffer=buffer,
+                            time_limit_ms=solver_time_limit_ms,
+                        )
+                        committed = True  # governance OFF: every re-solve is committed
+                    else:
+                        chosen, committed, ms, state = orchestrator.handle_epoch_or_event(
+                            sim_time=t,
+                            trigger_type=trigger_type,
+                            vehicles=vehicles,
+                            pending_orders=pending_pool,
+                            orders_by_id=orders_by_id,
+                            shift_end=cfg.shift_duration_min,
+                            time_limit_ms=solver_time_limit_ms,
+                        )
+                        if state == "REJECT_NO_OP":
+                            replan_rejections += 1
+                        elif state == "ESCALATE_HOLD":
+                            escalations_held += 1
                     solve_times_ms.append(ms)
                     if committed:
                         for o in pending_pool:
@@ -485,6 +520,8 @@ def run_simulation(
                                 for oid in v.route:
                                     orders_by_id[oid].status = "assigned"
                                     orders_by_id[oid].assigned_vehicle = v.vehicle_id
+                        after = _assignments(vehicles)
+                        total_route_changes += sum(1 for oid, vid in before.items() if after.get(oid) != vid)
                         reopt_commits += 1
 
         dispatch_idle_vehicles(t)
@@ -561,10 +598,12 @@ def run_simulation(
         total_cost_usd=round(total_cost, 2),
         avg_solve_time_ms=round(float(np.mean(solve_times_ms)) if solve_times_ms else 0.0, 2),
         reopt_commits=reopt_commits,
-        l3_auto_commits=gov.l3_auto_commits if gov else 0,
-        l2_guarded_commits=gov.l2_guarded_commits if gov else 0,
-        l1_escalations=gov.l1_escalations if gov else 0,
-        shadow_rejections=gov.shadow_rejections if gov else 0,
+        undelivered_orders=len(unserved),
+        replan_commits=reopt_commits,
+        replan_rejections=replan_rejections,
+        escalations_held=escalations_held,
+        auto_commits=gov.auto_commits if gov else 0,
+        total_route_changes=total_route_changes,
         timeline=timeline,
     )
     return metrics, (gov.audit_ledger if gov else [])

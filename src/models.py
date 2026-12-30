@@ -82,8 +82,8 @@ class DecisionAuditRecord:
     sim_time: float
     trigger_type: str
     affected_corridors: List[str]
-    autonomy_tier: str  # L1_ESCALATE, L2_GUARDED_COMMIT, L3_AUTO_COMMIT, NO_OP
-    action_taken: str   # COMMIT_REOPTIMIZED, RETAIN_INCUMBENT, ESCALATE_HUMAN
+    autonomy_tier: str  # AUTO_COMMIT, REJECT_NO_OP, ESCALATE_HOLD
+    action_taken: str   # COMMIT_REOPTIMIZED, RETAIN_INCUMBENT, HOLD_PENDING_HUMAN_APPROVAL
     incumbent_proj_cost: float
     candidate_proj_cost: float
     projected_savings: float
@@ -116,10 +116,12 @@ class SimulationMetrics:
     total_cost_usd: float
     avg_solve_time_ms: float
     reopt_commits: int
-    l3_auto_commits: int
-    l2_guarded_commits: int
-    l1_escalations: int
-    shadow_rejections: int
+    undelivered_orders: int = 0
+    replan_commits: int = 0
+    replan_rejections: int = 0
+    escalations_held: int = 0
+    auto_commits: int = 0
+    total_route_changes: int = 0
     timeline: List[Dict[str, Any]] = field(default_factory=list)
 
     def to_summary_dict(self) -> Dict[str, Any]:
