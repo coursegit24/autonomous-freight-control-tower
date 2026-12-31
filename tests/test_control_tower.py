@@ -74,17 +74,50 @@ def test_shadow_governance_rejects_low_value_churn():
 
 
 def test_escalate_hold_keeps_incumbent_routes():
-    # Swap every stop between vehicles: large churn; must hold incumbent and log a pending human packet.
-    incumbent, routes, committed, state, gov = _gov_case({"V1": ["C", "D"], "V2": ["A", "B"]})
-    if state == "REJECT_NO_OP":
-        # Candidate not beneficial under the shadow model; still must retain incumbent.
-        assert committed is False and routes == incumbent
-    else:
-        assert state == "ESCALATE_HOLD"
-        assert committed is False
-        assert routes == incumbent
-        assert gov.escalations_held == 1
-        assert gov.audit_ledger[-1].action_taken == "HOLD_PENDING_HUMAN_APPROVAL"
+    # Breakdown-recovery style case: the incumbent plan leaves one truck carrying stops from three
+    # different clusters. Re-clustering the stops by area is clearly beneficial in the shadow check,
+    # but it moves 5 of 6 already-assigned stops (83% > 70% autonomous churn guardrail), so the
+    # decision must be ESCALATE_HOLD: incumbent kept, pending human-approval packet logged.
+    orders = [
+        _order("A", 10.0, 10.0), _order("B", 12.0, 10.0),   # south-west cluster
+        _order("C", 40.0, 40.0), _order("D", 42.0, 40.0),   # north-east cluster
+        _order("E", 10.0, 40.0), _order("F", 12.0, 42.0),   # north-west cluster
+    ]
+    by_id = {o.order_id: o for o in orders}
+    incumbent = {"V1": ["A", "C", "E"], "V2": ["B", "F"], "V3": ["D"]}
+    candidate = {"V1": ["A", "B"], "V2": ["C", "D"], "V3": ["E", "F"]}
+    vehicles = [
+        Vehicle(vehicle_id=vid, capacity=100, x=25, y=25, route=list(seq))
+        for vid, seq in incumbent.items()
+    ]
+    gov = GovernancePolicyAgent()
+    routes, committed, state = gov.evaluate_and_govern(
+        sim_time=135.0, trigger_type="VEHICLE_BREAKDOWN", affected_corridors=[],
+        incumbent_routes=incumbent, candidate_routes=candidate, vehicles=vehicles,
+        pending_orders=orders, orders_by_id=by_id, corridor_multipliers={},
+        uncertainty_buffer=1.0, solve_time_ms=1.0,
+    )
+    record = gov.audit_ledger[-1]
+    assert record.projected_savings >= gov.min_savings_usd  # candidate clears the benefit threshold
+    assert record.route_churn_ratio > gov.churn_guardrail   # but exceeds the autonomous churn guardrail
+    assert state == "ESCALATE_HOLD"
+    assert committed is False
+    assert routes == incumbent
+    assert gov.escalations_held == 1
+    assert gov.auto_commits == 0 and gov.rejections == 0
+    assert record.autonomy_tier == "ESCALATE_HOLD"
+    assert record.action_taken == "HOLD_PENDING_HUMAN_APPROVAL"
+
+
+def test_escalate_hold_occurs_in_benchmark_simulation():
+    # The held-escalation path is also exercised by the seeded simulation, not only by unit fixtures.
+    held = 0
+    for idx in (2, 3):
+        cfg = build_standard_scenarios()[idx]
+        for seed in (101, 102, 103, 104, 105):
+            _, audit = run_simulation(cfg, GOVERNED, seed=seed, solver_time_limit_ms=120)
+            held += sum(1 for r in audit if r.autonomy_tier == "ESCALATE_HOLD")
+    assert held > 0
 
 
 def test_governance_states_are_honest_in_simulation():

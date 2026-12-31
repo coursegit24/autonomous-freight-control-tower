@@ -150,7 +150,7 @@ def build_standard_scenarios() -> List[ScenarioConfig]:
 def generate_scenario_instance(
     cfg: ScenarioConfig, seed: int
 ) -> Tuple[List[Vehicle], List[Order]]:
-    """Deterministically generate clustered regional freight orders and fleet."""
+    """Generate clustered regional freight orders and fleet from a seeded RNG (reproducible per seed)."""
     rng = np.random.default_rng(seed)
 
     # Four regional cluster centers (industrial, port, commercial, suburban)
@@ -280,6 +280,8 @@ def run_simulation(
     seed: int,
     epoch_step_min: float = 15.0,
     solver_time_limit_ms: int = 280,
+    governance_churn_guardrail: Optional[float] = None,
+    governance_min_savings_usd: Optional[float] = None,
 ) -> Tuple[SimulationMetrics, List[DecisionAuditRecord]]:
     """Run one complete 9-hour freight shift simulation for a given strategy.
 
@@ -298,7 +300,14 @@ def run_simulation(
     if strategy not in STRATEGIES:
         raise ValueError(f"Unknown strategy: {strategy}")
     uses_telemetry = strategy in TELEMETRY_STRATEGIES
-    orchestrator = ControlTowerOrchestrator() if uses_telemetry else None
+    orchestrator = (
+        ControlTowerOrchestrator(
+            churn_guardrail=governance_churn_guardrail,
+            min_savings_usd=governance_min_savings_usd,
+        )
+        if uses_telemetry
+        else None
+    )
     solve_times_ms: List[float] = []
     reopt_commits = 0
     replan_rejections = 0

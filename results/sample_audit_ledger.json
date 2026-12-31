@@ -11,7 +11,7 @@
     "incumbent_proj_breaches": 3,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.486,
-    "solve_time_ms": 124.61,
+    "solve_time_ms": 123.14,
     "rationale": "Shadow check rejected re-dispatch: projected delta -148.16 USD, 17 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -26,7 +26,7 @@
     "incumbent_proj_breaches": 2,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.364,
-    "solve_time_ms": 122.45,
+    "solve_time_ms": 122.38,
     "rationale": "Shadow check rejected re-dispatch: projected delta -74.03 USD, 12 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -43,7 +43,7 @@
     "incumbent_proj_breaches": 7,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.406,
-    "solve_time_ms": 122.3,
+    "solve_time_ms": 121.32,
     "rationale": "Shadow check: projected delta +289.86 USD, unserved 0->0, breaches 7->0; 13 stop reassignment(s) (41%) within guardrail."
   },
   {
@@ -60,7 +60,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.25,
-    "solve_time_ms": 121.95,
+    "solve_time_ms": 121.87,
     "rationale": "Shadow check: projected delta +240.06 USD, unserved 0->0, breaches 0->0; 7 stop reassignment(s) (25%) within guardrail."
   },
   {
@@ -77,7 +77,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.5,
-    "solve_time_ms": 123.53,
+    "solve_time_ms": 121.95,
     "rationale": "Shadow check: projected delta +568.45 USD, unserved 1->0, breaches 0->0; 14 stop reassignment(s) (50%) within guardrail."
   },
   {
@@ -94,7 +94,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.5,
-    "solve_time_ms": 121.77,
+    "solve_time_ms": 121.76,
     "rationale": "Shadow check: projected delta +1229.81 USD, unserved 5->0, breaches 0->4; 11 stop reassignment(s) (50%) within guardrail."
   },
   {
@@ -112,7 +112,7 @@
     "incumbent_proj_breaches": 4,
     "candidate_proj_breaches": 1,
     "route_churn_ratio": 0.417,
-    "solve_time_ms": 121.55,
+    "solve_time_ms": 121.44,
     "rationale": "Shadow check: projected delta +344.51 USD, unserved 0->0, breaches 4->1; 10 stop reassignment(s) (42%) within guardrail."
   },
   {
@@ -130,7 +130,7 @@
     "incumbent_proj_breaches": 1,
     "candidate_proj_breaches": 1,
     "route_churn_ratio": 0.083,
-    "solve_time_ms": 122.02,
+    "solve_time_ms": 121.57,
     "rationale": "Shadow check: projected delta +313.22 USD, unserved 1->1, breaches 1->1; 2 stop reassignment(s) (8%) within guardrail."
   },
   {
@@ -148,7 +148,7 @@
     "incumbent_proj_breaches": 1,
     "candidate_proj_breaches": 1,
     "route_churn_ratio": 0.182,
-    "solve_time_ms": 121.49,
+    "solve_time_ms": 121.35,
     "rationale": "Shadow check rejected re-dispatch: projected delta -256.79 USD, 4 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -184,7 +184,7 @@
     "incumbent_proj_breaches": 2,
     "candidate_proj_breaches": 3,
     "route_churn_ratio": 0.364,
-    "solve_time_ms": 121.47,
+    "solve_time_ms": 121.43,
     "rationale": "Shadow check: projected delta +537.70 USD, unserved 2->1, breaches 2->3; 8 stop reassignment(s) (36%) within guardrail."
   },
   {
@@ -203,7 +203,7 @@
     "incumbent_proj_breaches": 3,
     "candidate_proj_breaches": 3,
     "route_churn_ratio": 0.333,
-    "solve_time_ms": 121.33,
+    "solve_time_ms": 122.29,
     "rationale": "Shadow check rejected re-dispatch: projected delta -266.87 USD, 7 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -221,7 +221,7 @@
     "incumbent_proj_breaches": 2,
     "candidate_proj_breaches": 2,
     "route_churn_ratio": 0.053,
-    "solve_time_ms": 122.4,
+    "solve_time_ms": 122.22,
     "rationale": "Shadow check: projected delta +343.17 USD, unserved 2->1, breaches 2->2; 1 stop reassignment(s) (5%) within guardrail."
   },
   {
@@ -239,7 +239,7 @@
     "incumbent_proj_breaches": 2,
     "candidate_proj_breaches": 5,
     "route_churn_ratio": 0.3,
-    "solve_time_ms": 121.36,
+    "solve_time_ms": 122.26,
     "rationale": "Shadow check: projected delta +404.84 USD, unserved 2->1, breaches 2->5; 6 stop reassignment(s) (30%) within guardrail."
   },
   {
@@ -257,7 +257,7 @@
     "incumbent_proj_breaches": 6,
     "candidate_proj_breaches": 3,
     "route_churn_ratio": 0.684,
-    "solve_time_ms": 122.25,
+    "solve_time_ms": 122.35,
     "rationale": "Shadow check rejected re-dispatch: projected delta -430.28 USD, 13 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -275,7 +275,7 @@
     "incumbent_proj_breaches": 6,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.647,
-    "solve_time_ms": 122.26,
+    "solve_time_ms": 122.25,
     "rationale": "Shadow check rejected re-dispatch: projected delta -217.81 USD, 11 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -293,7 +293,7 @@
     "incumbent_proj_breaches": 6,
     "candidate_proj_breaches": 2,
     "route_churn_ratio": 0.118,
-    "solve_time_ms": 122.26,
+    "solve_time_ms": 122.27,
     "rationale": "Shadow check: projected delta +233.14 USD, unserved 4->4, breaches 6->2; 2 stop reassignment(s) (12%) within guardrail."
   },
   {
@@ -311,7 +311,7 @@
     "incumbent_proj_breaches": 2,
     "candidate_proj_breaches": 2,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 122.27,
+    "solve_time_ms": 121.63,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -329,7 +329,7 @@
     "incumbent_proj_breaches": 1,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.5,
-    "solve_time_ms": 121.35,
+    "solve_time_ms": 125.16,
     "rationale": "Shadow check: projected delta +89.58 USD, unserved 5->4, breaches 1->4; 8 stop reassignment(s) (50%) within guardrail."
   },
   {
@@ -347,7 +347,7 @@
     "incumbent_proj_breaches": 4,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.143,
-    "solve_time_ms": 122.41,
+    "solve_time_ms": 121.09,
     "rationale": "Shadow check: projected delta +415.51 USD, unserved 6->5, breaches 4->4; 2 stop reassignment(s) (14%) within guardrail."
   },
   {
@@ -357,16 +357,16 @@
       "SE",
       "NW"
     ],
-    "autonomy_tier": "ESCALATE_HOLD",
-    "action_taken": "HOLD_PENDING_HUMAN_APPROVAL",
+    "autonomy_tier": "AUTO_COMMIT",
+    "action_taken": "COMMIT_REOPTIMIZED",
     "incumbent_proj_cost": 4253.02,
-    "candidate_proj_cost": 3853.88,
-    "projected_savings": 399.14,
+    "candidate_proj_cost": 3752.95,
+    "projected_savings": 500.07,
     "incumbent_proj_breaches": 5,
-    "candidate_proj_breaches": 4,
-    "route_churn_ratio": 0.8,
-    "solve_time_ms": 122.58,
-    "rationale": "Beneficial candidate (projected delta +399.14 USD) exceeds autonomous churn guardrail: 12 stop reassignment(s) (80% > 70%). Incumbent held; pending human-approval packet logged (no approval simulated)."
+    "candidate_proj_breaches": 8,
+    "route_churn_ratio": 0.467,
+    "solve_time_ms": 122.18,
+    "rationale": "Shadow check: projected delta +500.07 USD, unserved 6->5, breaches 5->8; 7 stop reassignment(s) (47%) within guardrail."
   },
   {
     "sim_time": 270.0,
@@ -377,14 +377,14 @@
     ],
     "autonomy_tier": "AUTO_COMMIT",
     "action_taken": "COMMIT_REOPTIMIZED",
-    "incumbent_proj_cost": 4318.42,
+    "incumbent_proj_cost": 3781.79,
     "candidate_proj_cost": 3730.61,
-    "projected_savings": 587.81,
-    "incumbent_proj_breaches": 6,
+    "projected_savings": 51.19,
+    "incumbent_proj_breaches": 8,
     "candidate_proj_breaches": 8,
-    "route_churn_ratio": 0.429,
-    "solve_time_ms": 122.02,
-    "rationale": "Shadow check: projected delta +587.81 USD, unserved 6->5, breaches 6->8; 6 stop reassignment(s) (43%) within guardrail."
+    "route_churn_ratio": 0.067,
+    "solve_time_ms": 121.08,
+    "rationale": "Shadow check: projected delta +51.19 USD, unserved 5->5, breaches 8->8; 1 stop reassignment(s) (7%) within guardrail."
   },
   {
     "sim_time": 295.0,
@@ -401,7 +401,7 @@
     "incumbent_proj_breaches": 3,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.091,
-    "solve_time_ms": 121.29,
+    "solve_time_ms": 122.3,
     "rationale": "Shadow check: projected delta +436.14 USD, unserved 6->5, breaches 3->4; 1 stop reassignment(s) (9%) within guardrail."
   },
   {
@@ -419,7 +419,7 @@
     "incumbent_proj_breaches": 4,
     "candidate_proj_breaches": 4,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.03,
+    "solve_time_ms": 122.3,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -438,7 +438,7 @@
     "incumbent_proj_breaches": 5,
     "candidate_proj_breaches": 5,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.33,
+    "solve_time_ms": 120.96,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -474,7 +474,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.21,
+    "solve_time_ms": 121.11,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -491,7 +491,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.25,
+    "solve_time_ms": 121.1,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -508,7 +508,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.3,
+    "solve_time_ms": 121.08,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -525,7 +525,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.15,
+    "solve_time_ms": 121.13,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -542,7 +542,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.18,
+    "solve_time_ms": 121.09,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   },
   {
@@ -559,7 +559,7 @@
     "incumbent_proj_breaches": 0,
     "candidate_proj_breaches": 0,
     "route_churn_ratio": 0.0,
-    "solve_time_ms": 121.21,
+    "solve_time_ms": 121.09,
     "rationale": "Shadow check rejected re-dispatch: projected delta +0.00 USD, 0 stop reassignment(s); below net-improvement guardrail."
   }
 ]

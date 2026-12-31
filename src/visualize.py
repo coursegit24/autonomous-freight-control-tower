@@ -39,7 +39,7 @@ def make_architecture_diagram(out_path: Path) -> None:
 
     ax.text(
         6.6, 6.40,
-        "Autonomous Freight Disruption Control Tower — Hybrid Neuro-Symbolic Architecture",
+        "Autonomous Freight Disruption Control Tower — Hybrid Optimization-and-Policy Architecture",
         ha="center", va="center", fontsize=14, fontweight="bold", color="#0F172A"
     )
     ax.text(
@@ -212,83 +212,168 @@ def make_benchmark_comparison(data: Dict[str, Any], out_path: Path) -> None:
         a_.spines["right"].set_visible(False)
 
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=5, frameon=False, fontsize=8.8)
     fig.suptitle(
         f"Measured Simulation Benchmark ({data['metadata']['total_runs']} Full-Shift Runs: 4 Stress Regimes x 5 Strategies x {len(n_seeds)} Seeds; "
         "seeded simulation with time-bounded OR-Tools search)",
-        fontsize=12.0, fontweight="bold", y=1.07, color="#0F172A",
+        fontsize=12.0, fontweight="bold", y=0.99, color="#0F172A",
     )
-    plt.tight_layout()
+    plt.tight_layout(rect=(0, 0.07, 1, 0.95))
+    # Legend in its own row below the panels so it never overlaps panel titles or bars.
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.0), ncol=5, frameon=False, fontsize=8.8)
     fig.savefig(out_path, dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
 def make_disruption_timeline(data: Dict[str, Any], audit: List[Dict[str, Any]], out_path: Path) -> None:
-    tl = data["timelines_seed0"]["compounding_crisis"]
+    """Compounding Crisis: 20-seed mean cumulative SLA breaches (+/-1 SD) and mean governance decisions."""
     strategies = ["static_append", "smart_insertion", "rolling_ortools_blind",
                   "rolling_ortools_telemetry_nogov", "governed_control_tower"]
+    all_tl = data["compounding_crisis_timelines_all_seeds"]
+    decisions = data["compounding_crisis_governed_decisions_all_seeds"]
+    n_seeds = len(all_tl["governed_control_tower"])
 
-    fig, axes = plt.subplots(2, 1, figsize=(12.2, 6.8), dpi=180, sharex=True, gridspec_kw={"height_ratios": [1.35, 1.0]})
+    fig, axes = plt.subplots(2, 1, figsize=(12.6, 9.2), dpi=180, sharex=True,
+                             gridspec_kw={"height_ratios": [1.45, 1.0]})
     fig.patch.set_facecolor("#FFFFFF")
 
     ax = axes[0]
-    max_b = 0
+    ax.axvspan(90, 330, color="#FEE2E2", alpha=0.35, zorder=0)
+    ax.axvspan(210, 390, color="#FEF3C7", alpha=0.40, zorder=0)
+    top = 0.0
+    line_handles = []
     for strat in strategies:
-        pts = tl[strat]
-        ts = [p["time_min"] for p in pts]
-        br = [p["breaches"] for p in pts]
-        max_b = max(max_b, max(br))
-        ax.plot(ts, br, marker="o", markersize=4.5, lw=2.3, color=PALETTE[strat], label=LABELS[strat])
+        per_seed = all_tl[strat]
+        seeds = sorted(per_seed, key=int)
+        ts = np.array([p["time_min"] for p in per_seed[seeds[0]]], dtype=float)
+        mat = np.array([[p["breaches"] for p in per_seed[sd]] for sd in seeds], dtype=float)
+        mean = mat.mean(axis=0)
+        sd = mat.std(axis=0)
+        ax.fill_between(ts, np.maximum(mean - sd, 0.0), mean + sd, color=PALETTE[strat], alpha=0.10,
+                        linewidth=0, zorder=1)
+        (ln,) = ax.plot(ts, mean, marker="o", markersize=4.2, lw=2.3, color=PALETTE[strat], zorder=3)
+        line_handles.append(ln)
+        top = max(top, float((mean + sd).max()))
 
-    ax.axvspan(90, 330, color="#FEE2E2", alpha=0.35, label="SE Port Outage (2.6x delay)")
-    ax.axvspan(210, 390, color="#FEF3C7", alpha=0.35, label="NW Weather Slowdown (1.9x)")
-    for b_t, b_lbl in [(135, "TRK-02 Breakdown"), (255, "TRK-05 Breakdown")]:
-        ax.axvline(b_t, color="#DC2626", linestyle="--", lw=1.3, alpha=0.85)
-        ax.text(b_t + 5, max_b * 0.90, b_lbl, fontsize=8.3, fontweight="bold", color="#991B1B")
+    # Headroom above the curves holds the disruption-window and breakdown labels.
+    ax.set_ylim(-0.4, top * 1.42)
+    label_y = top * 1.30
+    ax.text(210, label_y, "SE Port Outage\n(2.6x, min 90-330)", ha="center", va="center", fontsize=8.2,
+            color="#991B1B", fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.25", fc="#FFFFFF", ec="#FCA5A5", alpha=0.9))
+    ax.text(352, label_y, "NW Slowdown\n(1.9x, min 210-390)", ha="center", va="center", fontsize=8.2,
+            color="#92400E", fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.25", fc="#FFFFFF", ec="#FCD34D", alpha=0.9))
+    for b_t, b_lbl, dx in [(135, "TRK-02 breakdown (min 135)", -6), (255, "TRK-05 breakdown (min 255)", 6)]:
+        ax.axvline(b_t, color="#DC2626", linestyle="--", lw=1.2, alpha=0.8, zorder=2)
+        ax.text(b_t + dx, top * 1.12, b_lbl, ha="right" if dx < 0 else "left", va="center", fontsize=8.2,
+                fontweight="bold", color="#991B1B",
+                bbox=dict(boxstyle="round,pad=0.2", fc="#FFFFFF", ec="none", alpha=0.85))
 
-    ax.set_ylim(-0.5, max_b * 1.15)
-    ax.set_ylabel("Cumulative SLA Breaches", fontsize=9.5, fontweight="bold", color="#1E293B")
+    ax.set_ylabel(f"Cumulative SLA Breaches\n(mean of {n_seeds} seeds)", fontsize=9.5, fontweight="bold",
+                  color="#1E293B")
     ax.set_title(
-        "Compounding Crisis Operational Trace (Seed 101): SLA Breaches & Governed Control-Tower Actions",
-        fontsize=11.3, fontweight="bold", pad=10, color="#0F172A"
+        f"Compounding Crisis: Mean Cumulative SLA Breaches Across {n_seeds} Seeds (shaded band = +/-1 SD)",
+        fontsize=11.3, fontweight="bold", pad=10, color="#0F172A",
     )
     ax.grid(True, linestyle="--", alpha=0.3)
-    ax.legend(loc="upper left", fontsize=8.2, ncol=2, frameon=True, facecolor="#FFFFFF", framealpha=0.92)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    ax2 = axes[1]
-    tier_y = {"REJECT_NO_OP": 0, "ESCALATE_HOLD": 1, "AUTO_COMMIT": 2}
-    tier_colors = {
-        "REJECT_NO_OP": "#94A3B8",
-        "ESCALATE_HOLD": "#D97706",
-        "AUTO_COMMIT": "#0F766E",
-    }
-    for rec in audit:
-        t = rec["sim_time"]
-        tier = rec["autonomy_tier"]
-        y = tier_y.get(tier, 0)
-        sav = rec["projected_savings"]
-        sz = 45 + min(200, max(0.0, sav) * 0.12)
-        ax2.scatter(t, y, s=sz, color=tier_colors[tier], edgecolor="#0F172A", linewidth=0.7, zorder=4)
+    # Legend sits in its own row between the two panels: no overlap with curves or labels.
+    span_handles = [
+        patches.Patch(facecolor="#FEE2E2", edgecolor="#FCA5A5", label="SE Port Outage window"),
+        patches.Patch(facecolor="#FEF3C7", edgecolor="#FCD34D", label="NW Slowdown window"),
+        plt.Line2D([0], [0], color="#DC2626", linestyle="--", lw=1.2, label="Truck breakdown"),
+        patches.Patch(facecolor="#64748B", alpha=0.15, label="+/-1 SD across seeds"),
+    ]
+    ax.legend(handles=line_handles + span_handles,
+              labels=[LABELS[s_] for s_ in strategies] + [h.get_label() for h in span_handles],
+              loc="upper center", bbox_to_anchor=(0.5, -0.06), ncol=3, frameon=False, fontsize=8.4,
+              columnspacing=1.6, handlelength=2.2)
 
+    # Lower panel: mean governance decisions per 30-minute bin across the same seeds.
+    ax2 = axes[1]
+    states = [("AUTO_COMMIT", "#0F766E"), ("REJECT_NO_OP", "#94A3B8"), ("ESCALATE_HOLD", "#D97706")]
+    edges = np.arange(0, 571, 30, dtype=float)
+    centers = edges[:-1] + 15
+    width = 8.0
+    seed_keys = sorted(decisions, key=int)
+    totals = {}
+    for j, (state, color) in enumerate(states):
+        counts = []
+        for sd in seed_keys:
+            times = [r["sim_time"] for r in decisions[sd] if r["autonomy_tier"] == state]
+            h, _ = np.histogram(times, bins=edges)
+            counts.append(h)
+        counts = np.array(counts, dtype=float)
+        mean_c = counts.mean(axis=0)
+        totals[state] = counts.sum(axis=1).mean()
+        ax2.bar(centers + (j - 1) * width, mean_c, width=width, color=color, edgecolor="#FFFFFF",
+                label=f"{state} (mean {totals[state]:.2f} per shift)")
     for b_t in (135, 255):
         ax2.axvline(b_t, color="#DC2626", linestyle="--", lw=1.1, alpha=0.65)
-    ax2.set_yticks([0, 1, 2])
-    ax2.set_yticklabels(["REJECT_NO_OP\n(Shadow Reject)", "ESCALATE_HOLD\n(Pending Human)", "AUTO_COMMIT"], fontsize=8.6)
-    ax2.set_xlabel("Shift Elapsed Time (Minutes from 08:00 Start; 540 min = 17:00)", fontsize=9.5, color="#334155")
-    ax2.set_ylabel("Governance Decision", fontsize=9.5, fontweight="bold", color="#1E293B")
-    ax2.set_ylim(-0.6, 2.6)
-    ax2.grid(True, axis="x", linestyle="--", alpha=0.3)
+    ax2.set_xlabel("Shift Elapsed Time (minutes from 08:00 start; 540 min = 17:00)", fontsize=9.5, color="#334155")
+    ax2.set_ylabel(f"Governance Decisions\n(mean per 30-min bin, {len(seed_keys)} seeds)", fontsize=9.2,
+                   fontweight="bold", color="#1E293B")
+    ax2.set_title("Governed Control Tower: Mean Governance Decisions per 30-Minute Bin", fontsize=10.5,
+                  fontweight="bold", pad=8, color="#0F172A")
+    ax2.set_xlim(-5, 560)
+    ax2.set_ylim(0, ax2.get_ylim()[1] * 1.25)
+    ax2.legend(loc="upper right", frameon=False, fontsize=8.4, ncol=3)
+    ax2.grid(True, axis="y", linestyle="--", alpha=0.3)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
-    ax2.text(
-        0.99, 0.06, "Marker size scaled by projected shadow-sandbox cost savings (USD)",
-        transform=ax2.transAxes, ha="right", va="bottom", fontsize=8.0, color="#475569", style="italic"
-    )
 
-    plt.tight_layout()
+    fig.tight_layout(h_pad=4.2)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
+def make_threshold_sweep(sweep_rows: List[Dict[str, Any]], out_path: Path) -> None:
+    """Churn vs on-time trade-off across governance threshold configurations."""
+    scenarios = [
+        ("normal_operations", "Normal Operations"),
+        ("demand_surge", "Mid-Shift Demand Surge"),
+        ("corridor_disruption", "Port/Industrial Corridor Outage"),
+        ("compounding_crisis", "Compounding Crisis"),
+    ]
+    cfg_style = {
+        "gov_off": ("Governance OFF", "#D97706", "o"),
+        "loose": ("Loose ($5 / 90%)", "#60A5FA", "s"),
+        "default": ("Default ($20 / 70%)", "#0F766E", "D"),
+        "strict": ("Strict ($60 / 45%)", "#7C3AED", "^"),
+        "very_strict": ("Very strict ($120 / 25%)", "#BE185D", "v"),
+    }
+    lookup = {(r["scenario"], r["config"]): r for r in sweep_rows}
+    fig, axes = plt.subplots(2, 2, figsize=(13.2, 9.0), dpi=170)
+    fig.patch.set_facecolor("#FFFFFF")
+    for ax, (sc, title) in zip(axes.flat, scenarios):
+        xs = []
+        for cfg, (lbl, color, marker) in cfg_style.items():
+            r = lookup[(sc, cfg)]
+            x = float(r["route_changes_per_truck_mean"])
+            y = float(r["on_time_rate_pct_mean"])
+            xs.append(x)
+            ax.scatter(x, y, s=110, color=color, marker=marker, edgecolor="#0F172A", linewidth=0.6,
+                       zorder=3, label=lbl)
+        order = ["gov_off", "loose", "default", "strict", "very_strict"]
+        ax.plot([float(lookup[(sc, c)]["route_changes_per_truck_mean"]) for c in order],
+                [float(lookup[(sc, c)]["on_time_rate_pct_mean"]) for c in order],
+                color="#CBD5E1", lw=1.4, zorder=2)
+        ax.set_title(title, fontsize=10.5, fontweight="bold", color="#0F172A")
+        ax.set_xlabel("Stop reassignments per truck per shift (mean)", fontsize=9, color="#334155")
+        ax.set_ylabel("On-time delivery (% of all orders, mean)", fontsize=9, color="#334155")
+        ax.grid(True, linestyle="--", alpha=0.35)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.margins(x=0.15, y=0.25)
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 0.955), ncol=5, frameon=False,
+               fontsize=9)
+    fig.suptitle("Governance Threshold Sweep: Driver Churn vs On-Time Delivery (20 seeds per point)",
+                 fontsize=12.5, fontweight="bold", y=0.995, color="#0F172A")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.savefig(out_path, dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -306,7 +391,14 @@ def main() -> None:
     make_architecture_diagram(assets_dir / "01_architecture_diagram.png")
     make_benchmark_comparison(data, assets_dir / "02_benchmark_comparison.png")
     make_disruption_timeline(data, audit, assets_dir / "03_disruption_timeline_trace.png")
-    print("Generated 3 PNG visuals in docs/assets/.")
+    sweep_path = Path("results/governance_threshold_sweep.csv")
+    n = 3
+    if sweep_path.exists():
+        import csv
+        with open(sweep_path, newline="", encoding="utf-8") as f:
+            make_threshold_sweep(list(csv.DictReader(f)), assets_dir / "04_governance_threshold_sweep.png")
+        n = 4
+    print(f"Generated {n} PNG visuals in docs/assets/.")
 
 
 if __name__ == "__main__":

@@ -91,8 +91,11 @@ class GovernancePolicyAgent:
     """
 
     CHURN_GUARDRAIL = 0.70  # max share of already-assigned pending stops that may change vehicle autonomously
+    MIN_SAVINGS_USD = 20.0  # projected shadow savings needed for a candidate to count as beneficial
 
-    def __init__(self) -> None:
+    def __init__(self, churn_guardrail: Optional[float] = None, min_savings_usd: Optional[float] = None) -> None:
+        self.churn_guardrail = self.CHURN_GUARDRAIL if churn_guardrail is None else float(churn_guardrail)
+        self.min_savings_usd = self.MIN_SAVINGS_USD if min_savings_usd is None else float(min_savings_usd)
         self.audit_ledger: List[DecisionAuditRecord] = []
         self.auto_commits = 0
         self.rejections = 0
@@ -206,11 +209,11 @@ class GovernancePolicyAgent:
 
         beneficial = (not identical) and (
             cand_unserved < inc_unserved
-            or savings >= 20.0
+            or savings >= self.min_savings_usd
             or (cand_breaches < inc_breaches and savings >= -30.0)
         )
 
-        if beneficial and churn <= self.CHURN_GUARDRAIL:
+        if beneficial and churn <= self.churn_guardrail:
             state, action, chosen, committed = "AUTO_COMMIT", "COMMIT_REOPTIMIZED", candidate_routes, True
             self.auto_commits += 1
             why = (f"Shadow check: projected delta {savings:+.2f} USD, unserved {inc_unserved}->{cand_unserved}, "
@@ -219,7 +222,7 @@ class GovernancePolicyAgent:
             state, action, chosen, committed = "ESCALATE_HOLD", "HOLD_PENDING_HUMAN_APPROVAL", incumbent_routes, False
             self.escalations_held += 1
             why = (f"Beneficial candidate (projected delta {savings:+.2f} USD) exceeds autonomous churn guardrail: "
-                   f"{moved} stop reassignment(s) ({churn:.0%} > {self.CHURN_GUARDRAIL:.0%}). Incumbent held; "
+                   f"{moved} stop reassignment(s) ({churn:.0%} > {self.churn_guardrail:.0%}). Incumbent held; "
                    f"pending human-approval packet logged (no approval simulated).")
         else:
             state, action, chosen, committed = "REJECT_NO_OP", "RETAIN_INCUMBENT", incumbent_routes, False
@@ -248,10 +251,12 @@ class GovernancePolicyAgent:
 class ControlTowerOrchestrator:
     """Coordinates Monitor -> RiskTriage -> Optimizer -> GovernancePolicy agents."""
 
-    def __init__(self) -> None:
+    def __init__(self, churn_guardrail: Optional[float] = None, min_savings_usd: Optional[float] = None) -> None:
         self.monitor = MonitorAgent()
         self.triage = RiskTriageAgent()
-        self.governance = GovernancePolicyAgent()
+        self.governance = GovernancePolicyAgent(
+            churn_guardrail=churn_guardrail, min_savings_usd=min_savings_usd
+        )
 
     def handle_epoch_or_event(
         self,

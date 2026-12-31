@@ -57,11 +57,20 @@ def run_full_benchmark(
 
     all_runs: List[Dict[str, Any]] = []
     timelines: Dict[str, Dict[str, List[Dict[str, Any]]]] = defaultdict(dict)
+    crisis_timelines: Dict[str, Dict[str, List[Dict[str, Any]]]] = defaultdict(dict)
+    crisis_governed_decisions: Dict[str, List[Dict[str, Any]]] = {}
     sample_audit: List[Dict[str, Any]] = []
     for (cfg, strat, seed, _), (row, timeline, audit) in zip(jobs, results):
         all_runs.append(row)
         if seed == seeds[0]:
             timelines[cfg.name][strat] = timeline
+        if cfg.name == "compounding_crisis":
+            crisis_timelines[strat][str(seed)] = timeline
+            if strat == GOVERNED:
+                crisis_governed_decisions[str(seed)] = [
+                    {k: rec[k] for k in ("sim_time", "trigger_type", "autonomy_tier", "projected_savings")}
+                    for rec in audit
+                ]
         if cfg.name == "compounding_crisis" and strat == GOVERNED and seed == seeds[0]:
             sample_audit = audit
 
@@ -111,6 +120,8 @@ def run_full_benchmark(
                     "escalations_held_mean": round(m(runs, "escalations_held"), 2),
                     "auto_commits_mean": round(m(runs, "auto_commits"), 2),
                     "total_route_changes_mean": round(m(runs, "total_route_changes"), 2),
+                    "n_vehicles": cfg.n_vehicles,
+                    "route_changes_per_truck_mean": round(m(runs, "total_route_changes") / cfg.n_vehicles, 2),
                     "gov_on_vs_off_churn_reduction_pct": round(churn_reduction, 2),
                 }
             )
@@ -130,7 +141,13 @@ def run_full_benchmark(
         "summary": summary_rows,
         "runs": all_runs,
         "timelines_seed0": timelines,
+        "compounding_crisis_timelines_all_seeds": crisis_timelines,
+        "compounding_crisis_governed_decisions_all_seeds": crisis_governed_decisions,
     }
+    payload["metadata"]["route_changes_per_truck_definition"] = (
+        "total_route_changes divided by the fleet size at shift start (n_vehicles = 6 in every regime; "
+        "in compounding_crisis 2 of the 6 trucks break down mid-shift)"
+    )
     (out_path / "benchmark_results.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     (out_path / "sample_audit_ledger.json").write_text(json.dumps(sample_audit, indent=2), encoding="utf-8")
     with open(out_path / "scenario_summary.csv", "w", newline="", encoding="utf-8") as f:
